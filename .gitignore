@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+*.tgz
+*.log
+.DS_Store
+sinkhound-report.html
+sinkhound-report.sarif
+sinkhound-report.json
+.sinkhound-baseline.json

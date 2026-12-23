@@ -1,0 +1,96 @@
+/**
+ * Filesystem, path traversal, and permission vulnerability rules.
+ */
+export const filesystemRules = [
+  {
+    id: 'FS-001',
+    title: 'Path Traversal via Unvalidated User Input',
+    category: 'filesystem',
+    severity: 'high',
+    confidence: 'high',
+    cwe: 'CWE-22',
+    owasp: 'A01:2021',
+    languages: ['javascript', 'typescript'],
+    pattern: /\b(?:fs\.(?:readFile|readFileSync|writeFile|writeFileSync|unlink|unlinkSync|rm|rmSync|createReadStream|createWriteStream|appendFile|readdir|readdirSync)|res\.(?:sendFile|download))\s*\([^;\n]*(?:req\.(?:query|params|body)|path\.join\s*\([^)]*req\.|path\.resolve\s*\([^)]*req\.)/g,
+    taintBoost: true,
+    message: 'User-controlled path passed directly to a filesystem or file-download API.',
+    remediation: 'Resolve the path with path.resolve(baseDir, input) and verify the result starts with baseDir + path.sep (or use an allowlist).',
+    example: {
+      bad: 'res.sendFile(path.join(UPLOAD_DIR, req.params.file));',
+      good: 'const full = path.resolve(UPLOAD_DIR, path.basename(req.params.file)); if (!full.startsWith(UPLOAD_DIR + path.sep)) return res.sendStatus(403);',
+    },
+  },
+  {
+    id: 'FS-002',
+    title: 'Overly Permissive File Permissions (0777 / 0666)',
+    category: 'filesystem',
+    severity: 'medium',
+    confidence: 'high',
+    cwe: 'CWE-732',
+    owasp: 'A05:2021',
+    languages: ['javascript', 'typescript', 'python', 'php', 'go', 'ruby', 'shell', 'dockerfile'],
+    pattern: /\b(?:chmod|chmodSync|os\.chmod|os\.Chmod)\s*[^;\n]*(?:0o?777|0o?666)\b/g,
+    message: 'World-readable/writable/executable permission (0777/0666) granted.',
+    remediation: 'Apply least-privilege permissions (e.g., 0o600 for secrets, 0o644 for configs, 0o755 for executables).',
+    example: {
+      bad: 'fs.chmodSync(secretPath, 0o777);',
+      good: 'fs.chmodSync(secretPath, 0o600);',
+    },
+  },
+  {
+    id: 'FS-003',
+    title: 'Insecure Predictable Temporary File Path',
+    category: 'filesystem',
+    severity: 'medium',
+    confidence: 'low',
+    cwe: 'CWE-377',
+    owasp: 'A01:2021',
+    languages: ['javascript', 'typescript', 'python', 'php', 'shell'],
+    pattern: /\b(?:writeFile|writeFileSync|open|mkfile)\s*\(\s*['"]\/tmp\/[^'"$]+['"]/g,
+    message: 'Hardcoded temporary file path in /tmp can be vulnerable to symlink/race attacks.',
+    remediation: 'Use os.tmpdir() combined with fs.mkdtempSync() (Node) or tempfile.NamedTemporaryFile() (Python).',
+    example: {
+      bad: 'fs.writeFileSync("/tmp/export.csv", data);',
+      good: 'const dir = fs.mkdtempSync(path.join(os.tmpdir(), "app-")); fs.writeFileSync(path.join(dir, "export.csv"), data);',
+    },
+  },
+  {
+    id: 'FS-004',
+    title: 'Zip Slip Risk During Archive Extraction',
+    category: 'filesystem',
+    severity: 'high',
+    confidence: 'medium',
+    cwe: 'CWE-22',
+    owasp: 'A08:2021',
+    languages: ['python', 'javascript', 'typescript', 'java'],
+    pattern: /\.extractall\s*\(|unzipper\.Extract\s*\(|tar\.extract\s*\(/g,
+    validate: (match, ctx) => {
+      if (/filter\s*=/.test(ctx.lineText || '')) return false;
+      return true;
+    },
+    message: 'Archive extraction without explicit member path validation may permit Zip Slip file overwrites.',
+    remediation: 'Validate every entry path stays inside the destination directory before extracting (in Python 3.12+, pass filter="data").',
+    example: {
+      bad: 'tar.extractall(dest_dir)',
+      good: 'tar.extractall(dest_dir, filter="data")',
+    },
+  },
+  {
+    id: 'FS-005',
+    title: 'Path Traversal in Python open() / send_file()',
+    category: 'filesystem',
+    severity: 'high',
+    confidence: 'high',
+    cwe: 'CWE-22',
+    owasp: 'A01:2021',
+    languages: ['python'],
+    pattern: /\b(?:open|send_file|send_from_directory)\s*\([^;\n]*(?:request\.(?:args|form|values|json)|f['"]|os\.path\.join\s*\([^)]*request\.)/g,
+    taintBoost: true,
+    message: 'Untrusted input reaches a filesystem read/write or file-serving call.',
+    remediation: 'Use secure_filename() / os.path.realpath() and assert the resolved path stays inside the intended base directory.',
+    example: {
+      bad: 'return send_file(f"uploads/{request.args[\'file\']}")',
+      good: 'return send_from_directory("uploads", secure_filename(filename))',
+    },
+  },
+];

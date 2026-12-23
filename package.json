@@ -1,0 +1,59 @@
+{
+  "name": "sinkhound",
+  "version": "1.0.0",
+  "description": "Zero-dependency source code vulnerability scanner with taint hints, entropy-verified secret detection, CWE/OWASP mappings, SARIF, and interactive HTML reports.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./rules": "./src/rules/index.js",
+    "./reporters": "./src/reporters/index.js"
+  },
+  "bin": {
+    "sinkhound": "./bin/sinkhound.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node ./bin/sinkhound.js",
+    "test": "node --test test/*.test.js",
+    "scan:self": "node ./bin/sinkhound.js . --exclude test --exclude src/rules --fail-on high",
+    "pack:check": "npm pack --dry-run",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "security",
+    "vulnerability",
+    "scanner",
+    "sast",
+    "static-analysis",
+    "secret-scanner",
+    "taint-analysis",
+    "owasp",
+    "cwe",
+    "sarif",
+    "devsecops",
+    "cli",
+    "zero-dependency",
+    "code-audit",
+    "appsec"
+  ],
+  "author": "chetanngavali",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chetanngavali/sinkhound.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chetanngavali/sinkhound/issues"
+  },
+  "homepage": "https://github.com/chetanngavali/sinkhound#readme"
+}
