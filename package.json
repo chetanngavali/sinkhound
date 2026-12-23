@@ -10,7 +10,7 @@
     "./reporters": "./src/reporters/index.js"
   },
   "bin": {
-    "sinkhound": "./bin/sinkhound.js"
+    "sinkhound": "bin/sinkhound.js"
   },
   "files": [
     "bin/",
@@ -50,7 +50,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chetanngavali/sinkhound.git"
+    "url": "git+https://github.com/chetanngavali/sinkhound.git"
   },
   "bugs": {
     "url": "https://github.com/chetanngavali/sinkhound/issues"
