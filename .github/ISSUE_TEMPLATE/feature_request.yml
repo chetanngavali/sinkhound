@@ -1,0 +1,130 @@
+name: Feature Request
+description: Suggest a new feature, security rule, language support, or improvement for Sinkhound.
+title: "[FEATURE] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Sinkhound**!
+
+        We welcome suggestions that improve security detection, scanner reliability, developer experience, performance, and integrations.
+
+        Please provide enough technical detail for maintainers to evaluate your proposal.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: I have searched existing issues for a similar feature request.
+          required: true
+        - label: This proposal is relevant to Sinkhound's objectives.
+          required: true
+
+  - type: dropdown
+    id: feature_category
+    attributes:
+      label: Feature Category
+      description: Select the area this proposal relates to.
+      options:
+        - New Security Detection Rule
+        - Improve Existing Security Rules
+        - New Programming Language Support
+        - Advanced Taint Analysis
+        - Secret Detection Improvements
+        - Static Analysis Engine
+        - CLI Improvements
+        - Reporting and Dashboard
+        - Configuration and Customization
+        - Performance and Reliability
+        - CI/CD Integration
+        - Developer Experience
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: Explain the problem or limitation this feature would address.
+      placeholder: |
+        What problem are you experiencing?
+        Why is the current functionality insufficient?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the feature or improvement you would like to see.
+      placeholder: Explain your proposed implementation or expected behaviour.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use Case
+      description: Explain how developers or security researchers would benefit.
+      placeholder: Describe a practical real-world use case.
+    validations:
+      required: true
+
+  - type: textarea
+    id: technical_details
+    attributes:
+      label: Technical Details
+      description: Include relevant languages, frameworks, security standards, rule IDs, or implementation suggestions.
+      placeholder: |
+        Relevant CWE:
+        Relevant OWASP category:
+        Supported languages:
+        Example vulnerable code:
+        Expected detection:
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Have you considered other approaches or workarounds?
+      placeholder: Describe alternative solutions, if any.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Suggested Priority
+      description: How important is this improvement?
+      options:
+        - Critical
+        - High
+        - Medium
+        - Low
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References and Supporting Material
+      description: Provide documentation, research, security advisories, or useful examples.
+      placeholder: Add relevant links or references.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to help implement this feature.
+          required: false
+        - label: I can provide test cases or technical examples.
+          required: false
