@@ -1,0 +1,168 @@
+name: Bug Report
+description: Report a bug, scanner failure, incorrect detection, or unexpected behaviour in Sinkhound.
+title: "[BUG] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in **Sinkhound**.
+
+        Please provide accurate and reproducible information so maintainers can investigate the issue.
+
+        **Important:** Never include real API keys, passwords, access tokens, private keys, or other sensitive information in your report.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      description: Please confirm the following before submitting.
+      options:
+        - label: I have searched existing issues for a similar report.
+          required: true
+        - label: I am using a supported version of Node.js.
+          required: true
+        - label: I have removed sensitive information from my report.
+          required: true
+
+  - type: input
+    id: sinkhound_version
+    attributes:
+      label: Sinkhound Version
+      description: Which version of Sinkhound are you using?
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js Version
+      description: Run node --version to check.
+      placeholder: "v20.11.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: operating_system
+    attributes:
+      label: Operating System
+      description: Where did you encounter the issue?
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: installation_method
+    attributes:
+      label: Installation Method
+      options:
+        - npm global installation
+        - npx
+        - Local development dependency
+        - Cloned GitHub repository
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: bug_category
+    attributes:
+      label: Bug Category
+      description: Select the area affected by the issue.
+      options:
+        - Scanner execution failure
+        - Incorrect vulnerability detection
+        - False positive
+        - False negative
+        - Secret detection issue
+        - Taint analysis issue
+        - CLI argument or command issue
+        - Configuration issue
+        - Reporting or export issue
+        - Performance or memory issue
+        - Installation or packaging issue
+        - Programmatic API issue
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: bug_description
+    attributes:
+      label: Bug Description
+      description: Clearly explain the problem you encountered.
+      placeholder: Describe what happened and why you believe it is a bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction_steps
+    attributes:
+      label: Steps to Reproduce
+      description: Provide clear, numbered steps to reproduce the issue.
+      placeholder: |
+        1. Install Sinkhound.
+        2. Navigate to the target project.
+        3. Run the scanner with the relevant command.
+        4. Observe the unexpected behaviour.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or Code Used
+      description: Include the exact CLI command or minimal relevant code.
+      render: shell
+      placeholder: sinkhound . --format json
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behaviour
+    attributes:
+      label: Expected Behaviour
+      description: What should Sinkhound have done?
+      placeholder: Describe the expected result.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behaviour
+    attributes:
+      label: Actual Behaviour
+      description: What happened instead?
+      placeholder: Describe the actual result, including error messages.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Logs or Scanner Output
+      description: Paste relevant terminal output or error messages. Remove credentials and other sensitive information.
+      render: text
+      placeholder: Paste sanitized logs here.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context
+      description: Add screenshots, relevant file details, or other information that may help investigate the issue.
+      placeholder: Any additional technical context.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to help investigate or submit a fix for this issue.
+          required: false
