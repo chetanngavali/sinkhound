@@ -6,6 +6,7 @@
 [![license](https://img.shields.io/npm/l/sinkhound?color=22c55e&style=flat-square)](./LICENSE)
 [![dependencies](https://img.shields.io/badge/dependencies-0-22c55e?style=flat-square)](#why-sinkhound)
 [![node](https://img.shields.io/node/v/sinkhound?color=38bdf8&style=flat-square)](https://nodejs.org)
+[![Repository Views](https://komarev.com/ghpvc/?username=chetanngavali&repo=sinkhound&label=Repository%20Views&color=0e75b6)](https://github.com/chetanngavali/sinkhound)
 
 Sinkhound is a fast, lightweight, multi-language static security scanner (SAST + secret scanner) built purely on Node.js built-ins. Point it at any repository and get actionable findings mapped to **CWE** and **OWASP Top 10 (2021)**, complete with lightweight **taint-flow hints**, **Shannon entropy secret verification**, **inline suppressions**, **baselines**, **SARIF 2.1.0**, and a standalone **interactive HTML dashboard**.
 
