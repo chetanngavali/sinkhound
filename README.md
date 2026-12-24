@@ -1,45 +1,130 @@
-# Sinkhound
+# 🐕 Sinkhound
 
-> Hunt down dangerous sinks, injection flaws, misconfigurations, and leaked secrets across your entire source code — with **zero dependencies**.
+### Lightweight. Dependency-Free. Security-Focused.
 
-[![npm version](https://img.shields.io/npm/v/sinkhound?color=38bdf8&style=flat-square)](https://www.npmjs.com/package/sinkhound)
-[![license](https://img.shields.io/npm/l/sinkhound?color=22c55e&style=flat-square)](./LICENSE)
-[![dependencies](https://img.shields.io/badge/dependencies-0-22c55e?style=flat-square)](#why-sinkhound)
-[![node](https://img.shields.io/node/v/sinkhound?color=38bdf8&style=flat-square)](https://nodejs.org)
-[![Repository Views](https://komarev.com/ghpvc/?username=chetanngavali&repo=sinkhound&label=Repository%20Views&color=0e75b6)](https://github.com/chetanngavali/sinkhound)
+**Hunt down dangerous code, injection vulnerabilities, insecure configurations, and exposed secrets before they reach production.**
 
-Sinkhound is a fast, lightweight, multi-language static security scanner (SAST + secret scanner) built purely on Node.js built-ins. Point it at any repository and get actionable findings mapped to **CWE** and **OWASP Top 10 (2021)**, complete with lightweight **taint-flow hints**, **Shannon entropy secret verification**, **inline suppressions**, **baselines**, **SARIF 2.1.0**, and a standalone **interactive HTML dashboard**.
+Sinkhound is an open-source, multi-language Static Application Security Testing (SAST) and secret-scanning tool built entirely on native Node.js capabilities.
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/sinkhound">
+    <img src="https://img.shields.io/npm/v/sinkhound?color=38bdf8&style=flat-square&label=npm" alt="npm version">
+  </a>
+  <a href="https://www.npmjs.com/package/sinkhound">
+    <img src="https://img.shields.io/npm/dt/sinkhound?color=0ea5e9&style=flat-square&label=downloads" alt="npm downloads">
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/npm/l/sinkhound?color=22c55e&style=flat-square" alt="MIT License">
+  </a>
+  <a href="https://nodejs.org">
+    <img src="https://img.shields.io/node/v/sinkhound?color=38bdf8&style=flat-square" alt="Node.js">
+  </a>
+  <a href="https://github.com/chetanngavali/sinkhound">
+    <img src="https://img.shields.io/github/stars/chetanngavali/sinkhound?style=flat-square&color=eab308" alt="GitHub stars">
+  </a>
+  <a href="https://github.com/chetanngavali/sinkhound">
+    <img src="https://komarev.com/ghpvc/?username=chetanngavali&repo=sinkhound&label=Repository%20Views&color=0e75b6&style=flat-square" alt="Repository views">
+  </a>
+</p>
+
+<p align="center">
+  <strong>78 Built-in Security Rules</strong> ·
+  <strong>15+ Supported Languages and File Types</strong> ·
+  <strong>6 Report Formats</strong> ·
+  <strong>Zero Runtime Dependencies</strong>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/sinkhound">npm Package</a> ·
+  <a href="https://github.com/chetanngavali/sinkhound">GitHub Repository</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#cli-reference">CLI Reference</a> ·
+  <a href="#security-rules">Security Rules</a>
+</p>
+
+---
+
+## Overview
+
+Sinkhound helps developers and security engineers identify potentially dangerous code patterns and security weaknesses directly within source code repositories.
+
+It combines static security rules, secret detection, lightweight taint-flow analysis, and infrastructure configuration checks into a single command-line security scanner.
+
+The scanner produces actionable findings mapped to **Common Weakness Enumeration (CWE)** and **OWASP Top 10 (2021)**, with support for interactive HTML dashboards, SARIF 2.1.0, JSON, Markdown, and terminal reporting.
+
+### Key Capabilities
+
+- **Zero Runtime Dependencies:** Built using native Node.js modules, reducing third-party runtime dependency exposure.
+- **78 Built-in Security Rules:** Covers secrets, injection, web security, cryptography, filesystem security, deserialization, infrastructure, supply chain, and memory safety.
+- **Multi-Language Analysis:** Scans JavaScript, TypeScript, Python, PHP, Go, Java, Ruby, C/C++, Rust, Shell, HTML, YAML, Dockerfile, Terraform, and `.env` files.
+- **Taint-Flow Hints:** Identifies potential relationships between untrusted input sources, variable assignments, and dangerous sinks.
+- **Secret Detection:** Uses Shannon entropy analysis and placeholder filtering to identify potentially exposed credentials.
+- **Secret Masking:** Masks matched secret values by default to reduce accidental credential exposure in reports and CI logs.
+- **Six Reporting Formats:** Supports Pretty, JSON, SARIF, HTML, Markdown, and Compact output.
+- **Baseline Support:** Helps teams introduce security scanning into existing repositories while prioritizing newly introduced findings.
+- **Inline Suppressions:** Allows developers to suppress reviewed findings directly in source code.
+- **CI/CD Integration:** Supports automated security scanning workflows through GitHub Actions.
 
 ---
 
 ## Why Sinkhound?
 
-- **Zero dependencies** — installs instantaneously, zero supply-chain surface area.
-- **78 built-in security rules** covering Secrets, Injection (SQLi, NoSQLi, Command, XSS, SSTI, ReDoS), Web/Auth, Crypto/TLS, Filesystem/Path Traversal, Deserialization/XXE, IaC (Dockerfile, Kubernetes, Terraform), Supply Chain (GitHub Actions, `curl | bash`), and Memory Safety.
-- **Multi-language scanning** — JavaScript, TypeScript, Python, PHP, Go, Java, Ruby, C/C++, Rust, Shell, HTML, YAML, Dockerfile, Terraform, and `.env` files.
-- **Taint-flow hints** — tracks untrusted input sources (`req.query`, `req.body`, `request.args`, `$_GET`, `os.Args`, etc.) across variable assignments and highlights when tainted data reaches a dangerous sink.
-- **Low-noise secret detection** — uses Shannon entropy and placeholder filtering to reduce false positives, **scans comments** (because leaked keys in comments are still real leaks), and **masks secret values by default** so CI logs never re-leak credentials.
-- **6 report formats** — `pretty` (ANSI terminal with code frames & 0–100 security score), `json`, `sarif` (GitHub Code Scanning), `html` (zero-CDN interactive dark dashboard), `markdown` (PR comments), and `compact`.
-- **Legacy-repo friendly** — `--write-baseline` / `--baseline` lets you adopt Sinkhound gradually and only fail CI on *new* vulnerabilities.
+Modern applications are built using multiple languages, frameworks, dependencies, and infrastructure components. Security issues can appear anywhere in this development ecosystem.
+
+Sinkhound aims to make static security analysis accessible without requiring a heavyweight scanning platform or external inference service.
+
+| Capability | Description |
+|---|---|
+| Lightweight execution | Native Node.js implementation |
+| Dependency footprint | Zero runtime dependencies |
+| Rule coverage | 78 built-in security rules |
+| Language coverage | 15+ languages and file types |
+| Secret detection | Entropy-based analysis and pattern matching |
+| Taint analysis | Lightweight source-to-sink hints |
+| Vulnerability classification | CWE and OWASP mapping |
+| Reporting | Six output formats |
+| CI/CD | GitHub Actions integration |
+| Adoption | Baseline and suppression support |
 
 ---
 
-## Quick Start
+## Installation
 
-Run directly with `npx` (no installation needed):
+Sinkhound is publicly available through the npm registry.
+
+### Requirements
+
+- Node.js 18 or newer
+- npm
+
+### Option 1: Run directly using npx
+
+No global installation required.
 
 ```bash
 npx sinkhound .
 ```
 
-Or install globally:
+### Option 2: Install globally
 
 ```bash
 npm install -g sinkhound
+```
+
+Verify installation:
+
+```bash
+sinkhound --version
+sinkhound --help
+```
+
+Scan a repository:
+
+```bash
 sinkhound ./my-project
 ```
 
-Or add it as a devDependency:
+### Option 3: Install as a development dependency
 
 ```bash
 npm install --save-dev sinkhound
@@ -47,89 +132,281 @@ npm install --save-dev sinkhound
 
 ---
 
-## CLI Usage
+## Quick Start
+
+Run your first security scan:
+
+```bash
+sinkhound .
+```
+
+Sinkhound will inspect eligible files, execute applicable security rules, and generate a security report.
+
+Example terminal output (illustrative):
+
+```text
+  SINKHOUND SECURITY SCANNER
+
+  Target: ./my-project
+  Files scanned: 248
+  Rules executed: 78
+
+  SECURITY SUMMARY
+
+  Critical:  1
+  High:      3
+  Medium:    5
+  Low:       2
+  Info:      1
+
+  Total findings: 12
+
+  Security Score: 68/100
+
+  Scan completed.
+```
+
+Actual results depend on the scanned repository.
+
+---
+
+## CLI Reference
+
+### Available Commands
 
 ```bash
 sinkhound [path] [options]
-sinkhound init                  # Create starter .sinkhoundrc.json
-sinkhound rules                 # List all 78 built-in security rules
-sinkhound explain <RULE_ID>     # Deep dive with CWE/OWASP + bad/good examples
+
+sinkhound init
+sinkhound rules
+sinkhound explain <RULE_ID>
 ```
+
+| Command | Description |
+|---|---|
+| `sinkhound .` | Scan current directory |
+| `sinkhound ./src` | Scan a specific directory |
+| `sinkhound init` | Generate starter configuration |
+| `sinkhound rules` | List built-in security rules |
+| `sinkhound explain <RULE_ID>` | Explain a security rule |
 
 ### Common Examples
 
+**1. Scan the current repository**
+
 ```bash
-# Scan current repository (fails exit code 1 on high/critical findings)
 sinkhound .
+```
 
-# Fail on medium severity or above
+**2. Scan with medium severity threshold**
+
+```bash
 sinkhound ./src --fail-on medium
+```
 
-# Export standalone interactive HTML security dashboard
+**3. Generate an interactive HTML report**
+
+```bash
 sinkhound . --format html --output sinkhound-report.html
+```
 
-# Export SARIF 2.1.0 for GitHub Code Scanning / VS Code SARIF Viewer
+**4. Generate SARIF output**
+
+```bash
 sinkhound . --format sarif --output results.sarif
+```
 
-# Export machine-readable JSON
+**5. Generate JSON output**
+
+```bash
 sinkhound . --json --output report.json
+```
 
-# Filter by category or specific rule IDs
+**6. Scan selected categories**
+
+```bash
 sinkhound . --category secrets,injection
+```
+
+**7. Scan specific rules**
+
+```bash
 sinkhound . --rule INJ-001,SEC-009
+```
 
-# Baseline workflow for existing repos
+**8. Exclude specific rules**
+
+```bash
+sinkhound . --exclude-rule INJ-001
+```
+
+**9. Generate a security baseline**
+
+```bash
 sinkhound . --write-baseline .sinkhound-baseline.json
-sinkhound . --baseline .sinkhound-baseline.json
+```
 
-# Explain any rule with vulnerable vs. safe examples
+**10. Scan using an existing baseline**
+
+```bash
+sinkhound . --baseline .sinkhound-baseline.json
+```
+
+**11. Explain a security rule**
+
+```bash
 sinkhound explain INJ-001
 ```
 
-### Options
+---
 
-| Flag | Description |
-| :--- | :--- |
-| `-f, --format <fmt>` | `pretty` (default), `json`, `sarif`, `html`, `markdown`, `compact` |
-| `--json` | Shortcut for `--format json` |
-| `-o, --output <file>` | Write formatted report to a file |
-| `-s, --min-severity <lvl>` | Minimum severity to display: `info`, `low`, `medium`, `high`, `critical` |
-| `--fail-on <lvl>` | Exit code `1` when finding `>=` level, or `none` (default: `high`) |
-| `-c, --category <cat>` | Filter by category (comma-separated or repeatable) |
-| `--rule <ID>` | Run only specific rule ID(s) |
-| `--exclude-rule <ID>` | Skip specific rule ID(s) |
-| `-e, --exclude <glob>` | Exclude glob pattern (repeatable) |
-| `--config <file>` | Path to custom JSON config |
-| `--baseline <file>` | Ignore findings already recorded in a baseline JSON |
-| `--write-baseline <file>` | Save current finding fingerprints to a baseline JSON |
-| `--no-gitignore` | Ignore `.gitignore` rules while walking files |
-| `--show-secrets` | Show raw matched secrets instead of masked previews |
-| `--no-color` | Disable ANSI colors |
-| `-q, --quiet` | Print summary and score only |
-| `-v, --version` | Print version |
-| `-h, --help` | Print help |
+## CLI Reference
+
+| Option | Description |
+|---|---|
+| `-f, --format <fmt>` | Output format: pretty, json, sarif, html, markdown, compact |
+| `--json` | Shortcut for JSON output |
+| `-o, --output <file>` | Save report to a file |
+| `-s, --min-severity <lvl>` | Minimum severity: info, low, medium, high, critical |
+| `--fail-on <lvl>` | Set the severity threshold for failing the scan |
+| `-c, --category <cat>` | Filter by security category |
+| `--rule <ID>` | Run selected rule IDs |
+| `--exclude-rule <ID>` | Exclude selected rule IDs |
+| `-e, --exclude <glob>` | Exclude matching file patterns |
+| `--config <file>` | Use a custom JSON configuration |
+| `--baseline <file>` | Compare against an existing baseline |
+| `--write-baseline <file>` | Generate a baseline |
+| `--no-gitignore` | Ignore `.gitignore` rules |
+| `--show-secrets` | Display unmasked secret values |
+| `--no-color` | Disable terminal colors |
+| `-q, --quiet` | Display summary and score only |
+| `-v, --version` | Display installed version |
+| `-h, --help` | Display help |
+
+**Security note:** `--show-secrets` can expose credentials in terminal output and generated reports. Use it only in controlled environments.
+
+---
+
+## Security Rules
+
+Sinkhound currently includes **78 built-in security rules** organized into nine security categories.
+
+| Category | Security Coverage |
+|---|---|
+| Secrets | Cloud credentials, API keys, access tokens, private keys, JWTs, database URIs, `.env` exposure, entropy-based detection |
+| Injection | SQL injection, NoSQL injection, command injection, XSS, SSTI, dynamic ReDoS and unsafe code execution |
+| Web Security | SSRF, open redirects, prototype pollution, CORS misconfiguration, insecure cookies, JWT weaknesses, mass assignment and CSRF configuration |
+| Cryptography | Weak hashing, insecure encryption, deprecated crypto APIs, disabled TLS verification, insecure randomness and static IV/salt |
+| Filesystem | Path traversal, Zip Slip, insecure permissions, predictable temporary files, PHP LFI/RFI |
+| Deserialization | Unsafe Python pickle, YAML loading, PHP unserialize, Java ObjectInputStream, node-serialize and XXE |
+| Supply Chain | Unsafe shell installation patterns, GitHub Actions expression injection |
+| Infrastructure as Code | Dockerfile security, Kubernetes security contexts, privileged containers, insecure Terraform network configurations |
+| Memory Safety | Unsafe C/C++ buffer functions including `gets`, `strcpy`, `strcat`, `sprintf`, and `vsprintf` |
+
+### Security Classification
+
+Findings are classified using severity levels:
+
+- Critical
+- High
+- Medium
+- Low
+- Informational
+
+Findings can also include CWE identifiers and OWASP Top 10 mappings where applicable.
+
+### Taint-Flow Analysis
+
+Sinkhound provides lightweight taint-flow hints to help identify potential unsafe data flows.
+
+Example input sources:
+
+```javascript
+req.query
+req.body
+```
+
+```python
+request.args
+```
+
+```php
+$_GET
+```
+
+```go
+os.Args
+```
+
+The analysis looks for relationships between untrusted input, variable assignments, and potentially dangerous operations.
+
+These findings are static-analysis indicators and should be validated in the context of the application's actual execution flow.
+
+---
+
+## Secret Detection
+
+Credential exposure is one of the major security risks in application development.
+
+Sinkhound includes secret-scanning capabilities designed to identify potentially exposed credentials across source files.
+
+Detection mechanisms include:
+
+- API key pattern matching
+- Cloud credential detection
+- GitHub and other platform token patterns
+- Private key detection
+- JWT detection
+- Database connection strings
+- Shannon entropy analysis
+- Placeholder and example-value filtering
+- Comment scanning
+- Default secret masking
+
+Secret masking is enabled by default to reduce accidental credential disclosure in CI/CD logs and reports.
 
 ---
 
 ## Inline Suppressions
 
-Silence a reviewed false positive directly in code:
+Developers can suppress reviewed findings directly within source code.
 
-```js
+### Suppress the next line
+
+```javascript
 // sinkhound-ignore-next-line INJ-005
 eval('1 + 1');
+```
 
-// Or suppress all rules on the same line:
+### Suppress all rules on a line
+
+```javascript
 const token = demoValue; // sinkhound-ignore
 ```
 
-Works with `//`, `#`, `/* */`, and `<!-- -->` comments.
+Supported comment styles include:
+
+- JavaScript and TypeScript: `//`, `/* */`
+- Python and Shell: `#`
+- HTML: `<!-- -->`
+
+Suppressions should be reviewed periodically to ensure legitimate security issues are not permanently ignored.
 
 ---
 
-## Configuration (`.sinkhoundrc.json`)
+## Configuration
 
-Generate a starter config with `sinkhound init`:
+Generate a starter configuration:
+
+```bash
+sinkhound init
+```
+
+Configuration file:
+
+`.sinkhoundrc.json`
+
+Example:
 
 ```json
 {
@@ -148,88 +425,283 @@ Generate a starter config with `sinkhound init`:
 }
 ```
 
+This configuration can be customized according to your development and CI/CD requirements.
+
 ---
 
-## Programmatic API (ESM)
+## Reporting
 
-```js
-import { scan, formatReport, getRuleById } from 'sinkhound';
+Sinkhound supports six reporting formats.
+
+| Format | Purpose |
+|---|---|
+| Pretty | Colored terminal output, code frames and security score |
+| JSON | Machine-readable security findings |
+| SARIF | Integration with GitHub Code Scanning and SARIF viewers |
+| HTML | Standalone interactive security dashboard |
+| Markdown | Documentation and pull request reporting |
+| Compact | Concise terminal output |
+
+### HTML Security Dashboard
+
+Generate a standalone report:
+
+```bash
+sinkhound . --format html --output sinkhound-report.html
+```
+
+The HTML report is designed to provide an interactive view of security findings without requiring external CDN resources.
+
+### SARIF Integration
+
+```bash
+sinkhound . --format sarif --output results.sarif
+```
+
+SARIF output uses the Static Analysis Results Interchange Format 2.1.0 specification.
+
+---
+
+## Programmatic API
+
+Sinkhound also exposes a JavaScript API for integration into other development tools and automation workflows.
+
+### ESM Example
+
+```javascript
+import {
+  scan,
+  formatReport,
+  getRuleById
+} from 'sinkhound';
 
 const report = scan('./src', {
   minSeverity: 'medium',
-  exclude: ['**/*.test.js'],
+  exclude: ['**/*.test.js']
 });
 
-console.log(`Score: ${report.stats.score}/100 (${report.stats.grade})`);
-console.log(`Findings: ${report.stats.totalFindings}`);
+console.log(
+  `Score: ${report.stats.score}/100`
+);
+
+console.log(
+  `Findings: ${report.stats.totalFindings}`
+);
 
 const html = formatReport(report, 'html');
+
 const sarif = formatReport(report, 'sarif');
+
 const rule = getRuleById('INJ-001');
 ```
 
 ---
 
-## Rule Categories (78 Rules)
+## GitHub Actions Integration
 
-| Category | Examples |
-| :--- | :--- |
-| **secrets** | AWS keys, GitHub/Slack/Stripe/Google/AI/npm tokens, SendGrid/Twilio, private keys, JWTs, DB URIs, entropy-verified assignments, `.env` leaks |
-| **injection** | SQLi (JS/TS/Py/Go/Java/PHP/Ruby), NoSQL `$where`, OS command injection, `eval`/`new Function`/`node:vm`, XSS (`innerHTML`, `dangerouslySetInnerHTML`, `v-html`, `document.write`), SSTI, dynamic ReDoS |
-| **web** | SSRF, Open Redirect, Prototype Pollution, CORS wildcard, insecure cookies, JWT `none`/bypass, Mass Assignment, CSRF disabled, `postMessage('*')`, nested-quantifier ReDoS, debug mode |
-| **crypto** | MD5/SHA-1, DES/RC4/ECB, deprecated `createCipher`, disabled TLS verification, `Math.random()` in auth contexts, static IV/salt, SSLv3/TLS 1.0/1.1 |
-| **filesystem** | Path traversal (JS/TS/Python), Zip Slip, `chmod 0777/0666`, predictable `/tmp` files, PHP LFI/RFI |
-| **deserialization** | `pickle.loads`, unsafe `yaml.load`, PHP `unserialize`, Java `ObjectInputStream`, `node-serialize`, XXE |
-| **supply-chain** | `curl \| bash`, GitHub Actions `${{ github.event.* }}` script injection |
-| **iac** | Dockerfile `:latest`, `USER root`, `ADD http`, Kubernetes/Compose `privileged: true` / `runAsUser: 0`, Terraform `0.0.0.0/0` |
-| **memory** | Unsafe C/C++ buffer functions (`gets`, `strcpy`, `strcat`, `sprintf`, `vsprintf`) |
+Sinkhound can be integrated into GitHub Actions to automate static security scanning during development.
 
----
+Create:
 
-## GitHub Actions Example
+`.github/workflows/sinkhound.yml`
 
 ```yaml
-name: Security Scan
-on: [push, pull_request]
+name: Sinkhound Security Scan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
 
 jobs:
-  sinkhound:
+  security-scan:
+    name: Static Security Analysis
     runs-on: ubuntu-latest
-    permissions:
-      security-events: write
-      contents: read
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx sinkhound . --format sarif --output sinkhound.sarif --fail-on high
-      - uses: github/codeql-action/upload-sarif@v3
-        if: always()
+
+      - name: Run Sinkhound
+        run: |
+          npx --yes sinkhound . \
+            --format sarif \
+            --output sinkhound.sarif \
+            --fail-on high
+
+      - name: Upload SARIF results
+        if: always() && hashFiles('sinkhound.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: sinkhound.sarif
 ```
 
+This workflow demonstrates automated scanning and SARIF upload. GitHub Code Scanning availability depends on repository eligibility and configuration.
+
 ---
 
-## Publishing to npm
+## Technology Stack
 
-Before publishing your first release:
+| Technology | Purpose |
+|---|---|
+| Node.js | Runtime environment |
+| JavaScript | Core implementation |
+| Native Node.js APIs | File handling and scanner execution |
+| npm | Package distribution |
+| SARIF 2.1.0 | Standardized security reporting |
+| GitHub Actions | CI/CD integration |
+| JSON | Configuration and structured reports |
 
-1. Check live name availability:
-   ```bash
-   npm view sinkhound
-   ```
-2. Update `author`, `repository`, `bugs`, and `homepage` in `package.json` (and `informationUri` in `src/reporters/sarif.js`).
-3. Log in and publish:
-   ```bash
-   npm login
-   npm pack --dry-run
-   npm publish --access public
-   ```
+---
+
+## Project Structure
+
+```text
+sinkhound/
+│
+├── .github/
+│   └── workflows/
+│
+├── bin/
+│
+├── src/
+│
+├── test/
+│
+├── .gitignore
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+└── package.json
+```
+
+---
+
+## Development
+
+Clone the repository:
+
+```bash
+git clone https://github.com/chetanngavali/sinkhound.git
+
+cd sinkhound
+```
+
+Install development dependencies:
+
+```bash
+npm install
+```
+
+Run tests:
+
+```bash
+npm test
+```
+
+Run Sinkhound against its own repository:
+
+```bash
+npm run scan:self
+```
+
+Verify package contents:
+
+```bash
+npm run pack:check
+```
+
+---
+
+## Roadmap
+
+Sinkhound is intended to evolve into a more comprehensive developer-focused application security analysis tool.
+
+Planned areas of development include:
+
+- [ ] Improved AST-based static analysis
+- [ ] Advanced interprocedural taint analysis
+- [ ] Cross-file data-flow analysis
+- [ ] Improved false-positive reduction
+- [ ] Expanded security rule coverage
+- [ ] Additional cloud security checks
+- [ ] Container and Kubernetes security analysis
+- [ ] Dependency vulnerability intelligence
+- [ ] Performance benchmarking
+- [ ] Enhanced security reporting
+- [ ] Broader CI/CD integrations
+- [ ] Improved developer remediation guidance
+
+The roadmap represents development goals, not necessarily currently implemented functionality.
+
+---
+
+## Contributing
+
+Contributions, bug reports, security rule improvements, and feature suggestions are welcome.
+
+To contribute:
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Add appropriate tests.
+5. Run the test suite.
+6. Submit a pull request with a clear description.
+
+Please include reproducible examples when reporting scanner issues or false positives.
+
+---
+
+## Security Disclosure
+
+If you discover a security vulnerability in Sinkhound itself, please report it responsibly.
+
+Avoid publicly disclosing exploitable details before the issue has been investigated and addressed.
+
+See the repository's security policy for reporting instructions:
+
+https://github.com/chetanngavali/sinkhound/security
 
 ---
 
 ## License
 
-[MIT](./LICENSE)
+Sinkhound is distributed under the **MIT License**.
+
+See [LICENSE](./LICENSE) for details.
+
+---
+
+## Project Links
+
+| Resource | Link |
+|---|---|
+| GitHub Repository | https://github.com/chetanngavali/sinkhound |
+| npm Package | https://www.npmjs.com/package/sinkhound |
+| npm Installation | `npm install -g sinkhound` |
+| Issue Tracker | https://github.com/chetanngavali/sinkhound/issues |
+| License | MIT |
+
+---
+
+<p align="center">
+  <strong>Sinkhound — Find the weakness before attackers do.</strong>
+  <br><br>
+  Built for developers. Designed for security.
+  <br><br>
+  <a href="https://github.com/chetanngavali/sinkhound">GitHub</a>
+  &nbsp; · &nbsp;
+  <a href="https://www.npmjs.com/package/sinkhound">npm</a>
+</p>
