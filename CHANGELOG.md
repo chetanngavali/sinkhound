@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 (2026-12-27)
+
+- Added reusable composite GitHub Action (`action.yml`) and `.pre-commit-hooks.yaml`.
+- Added 3 supply-chain / CI security rules (now **81 built-in rules**): `SUP-012` (unpinned GitHub Actions), `SUP-013` (`permissions: write-all`), and `SUP-014` (suspicious `package.json` lifecycle scripts).
+- Added `sinkhound hook install` CLI command to install a Git pre-commit hook running `--changed-only --fail-on high`.
+- Added suppression governance: `sinkhound-ignore` / `sinkhound-ignore-next-line` now support `--reason "..."` and `--expires YYYY-MM-DD`; expired suppressions are automatically re-surfaced with `expiredSuppression: true`.
+- Added CI policy controls: `--ignore-tests`, `--max-findings <n>`, and `--fail-on-new` (with `--compare`).
+- Upgraded cross-file taint tracking (`src/taint.js`) with CommonJS (`require()` / `module.exports`) support, exported source functions, and multi-hop wrapper sink forwarding (`routes.js` → `service.js` → `db.js`).
+
+## 1.2.0 (2026-12-27)
+
+- Added zero-dependency cross-file JS/TS taint symbol graph (`src/taint.js`) linking tainted callers to exported sink functions across relative ES module imports.
+- Added scan comparison (`--compare <old-report.json>` and `compareReports()`) reporting `new`, `fixed`, and `unchanged` findings by SHA-256 fingerprint.
+- Added Git diff scan mode (`--changed-only` and `getChangedFiles()`) to scan only modified and untracked files in a Git repository.
+- Updated HTML, Markdown, and SARIF reporters to surface `sanitized`, `sanitizer`, `crossFile`, `taintChain`, `comparison`, and `suppressedDetails` audit entries.
+- Re-exported `VERSION`, `compareReports`, and `getChangedFiles` from `src/index.js`, eliminating the remaining hardcoded version constant.
+
 ## 1.1.0 (2026-12-27)
 
 - Added zero-dependency JS/TS tokenizer (`src/syntax.js`) to distinguish executable code from string literals, comments, and template literal text (while keeping `${...}` expressions classified as code).

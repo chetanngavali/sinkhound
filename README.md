@@ -58,7 +58,8 @@ The scanner produces actionable findings mapped to **Common Weakness Enumeration
 - **78 Built-in Security Rules:** Covers secrets, injection, web security, cryptography, filesystem security, deserialization, infrastructure, supply chain, and memory safety.
 - **Multi-Language Analysis:** Scans JavaScript, TypeScript, Python, PHP, Go, Java, Ruby, C/C++, Rust, Shell, HTML, YAML, Dockerfile, Terraform, and `.env` files.
 - **Syntax-Aware Filtering (JS/TS):** Uses a lightweight zero-dependency tokenizer to avoid false positives when dangerous call patterns appear inside string literals or template text.
-- **Multi-Hop Taint Tracking & Sanitizer Recognition:** Tracks untrusted input up to 5 hops with provenance chains and recognizes common sanitizers across JS/TS, Python, PHP, Go, Java, and Ruby to adjust confidence scoring.
+- **Multi-Hop & Cross-File Taint Tracking:** Tracks untrusted input up to 5 hops within files with provenance chains, links tainted JS/TS callers to exported sink functions across relative imports, and recognizes common sanitizers to adjust confidence scoring.
+- **Scan Comparison & Git-Diff Mode:** Diff findings between reports with `--compare <report.json>` and scan only modified/untracked files with `--changed-only`.
 - **Secret Detection:** Uses Shannon entropy analysis and placeholder filtering to identify potentially exposed credentials.
 - **Secret Masking:** Masks matched secret values by default to reduce accidental credential exposure in reports and CI logs.
 - **Six Reporting Formats:** Supports Pretty, JSON, SARIF, HTML, Markdown, and Compact output.

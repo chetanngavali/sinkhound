@@ -1,0 +1,7 @@
+- id: sinkhound
+  name: Sinkhound security scan
+  description: Run zero-dependency SAST and secret scanning on changed files
+  entry: npx sinkhound --changed-only --fail-on high
+  language: system
+  pass_filenames: false
+  always_run: true

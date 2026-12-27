@@ -1,15 +1,18 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { walkTarget, detectLanguage } from './walker.js';
 import {
   analyzeFileContext,
   detectSanitizer,
   findTaintedReference,
+  getSuppressionStatus,
   hasDirectTaintSource,
   isTestLikePath,
 } from './analyzer.js';
 import { isPositionInString } from './syntax.js';
+import { buildCrossFileTaint } from './taint.js';
 import { maskSecret } from './entropy.js';
 import {
   getRules,
@@ -74,12 +77,6 @@ function offsetToLineCol(lineOffsets, offset) {
   };
 }
 
-function isRuleIgnoredOnLine(inlineIgnores, lineNum, ruleId) {
-  const ignored = inlineIgnores.get(lineNum);
-  if (!ignored) return false;
-  return ignored.has('*') || ignored.has(ruleId);
-}
-
 function computeFingerprint(ruleId, relativePath, lineText) {
   const normalized = lineText.trim().replace(/\s+/g, ' ');
   return crypto
@@ -139,6 +136,7 @@ export function scanSource(content, options = {}) {
   const findings = [];
   const seen = new Set();
   let suppressed = 0;
+  let expiredSuppressions = 0;
   const suppressedDetails = [];
   const inTestFile = isTestLikePath(relativePath);
 
@@ -180,15 +178,20 @@ export function scanSource(content, options = {}) {
         continue;
       }
 
-      if (isRuleIgnoredOnLine(ctx.inlineIgnores, start.line, rule.id)) {
+      const sup = getSuppressionStatus(ctx.inlineIgnores, start.line, rule.id);
+      if (sup.active) {
         suppressed += 1;
         suppressedDetails.push({
           ruleId: rule.id,
           file: relativePath,
           line: start.line,
-          reason: 'inline-ignore',
+          reason: sup.reason || 'inline-ignore',
+          ...(sup.expires ? { expires: sup.expires } : {}),
         });
         continue;
+      }
+      if (sup.expired) {
+        expiredSuppressions += 1;
       }
 
       if (typeof rule.validate === 'function') {
@@ -300,6 +303,7 @@ export function scanSource(content, options = {}) {
         sanitized,
         sanitizer,
         inTestFile,
+        ...(sup.expired ? { expiredSuppression: true, suppressionExpires: sup.expires } : {}),
         fingerprint: computeFingerprint(rule.id, relativePath, lineText),
         contextBefore: shouldMask ? [] : contextBefore,
         contextAfter: shouldMask ? [] : contextAfter,
@@ -307,7 +311,7 @@ export function scanSource(content, options = {}) {
     }
   }
 
-  return { findings, suppressed, suppressedDetails };
+  return { findings, suppressed, expiredSuppressions, suppressedDetails };
 }
 
 /**
@@ -341,6 +345,69 @@ export function writeBaseline(baselinePath, report) {
   };
   fs.writeFileSync(resolved, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   return { path: resolved, count: fingerprints.length };
+}
+
+/**
+ * Compare a current scan report against a previous JSON report using finding fingerprints.
+ * @param {object} currentReport
+ * @param {object} previousReport
+ * @param {string|null} [previousFile=null]
+ */
+export function compareReports(currentReport, previousReport, previousFile = null) {
+  const prevFindings = Array.isArray(previousReport?.findings) ? previousReport.findings : [];
+  const currFindings = Array.isArray(currentReport?.findings) ? currentReport.findings : [];
+  const prevSet = new Set(prevFindings.map((f) => f.fingerprint).filter(Boolean));
+  const currSet = new Set(currFindings.map((f) => f.fingerprint).filter(Boolean));
+
+  const newFindings = currFindings.filter((f) => !prevSet.has(f.fingerprint));
+  const fixedFindings = prevFindings.filter((f) => !currSet.has(f.fingerprint));
+  const unchangedCount = currFindings.length - newFindings.length;
+
+  return {
+    previousFile,
+    previousTotal: prevFindings.length,
+    currentTotal: currFindings.length,
+    newCount: newFindings.length,
+    fixedCount: fixedFindings.length,
+    unchangedCount,
+    newFingerprints: newFindings.map((f) => f.fingerprint),
+    fixedFingerprints: fixedFindings.map((f) => f.fingerprint),
+  };
+}
+
+/**
+ * Resolve modified and untracked files in a Git repository for --changed-only scans.
+ * @param {string} targetDir
+ * @returns {Set<string>} normalized absolute file paths
+ */
+export function getChangedFiles(targetDir) {
+  const resolvedDir = path.resolve(targetDir);
+  const rootRes = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: resolvedDir,
+    encoding: 'utf8',
+  });
+  if (rootRes.status !== 0) {
+    throw new Error('--changed-only requires a Git repository.');
+  }
+  const repoRoot = rootRes.stdout.trim();
+  const diffRes = spawnSync('git', ['diff', '--name-only', 'HEAD'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  const untrackedRes = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+
+  const changed = new Set();
+  for (const output of [diffRes.stdout || '', untrackedRes.stdout || '']) {
+    for (const line of output.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      changed.add(path.normalize(path.resolve(repoRoot, trimmed)));
+    }
+  }
+  return changed;
 }
 
 /**
@@ -380,25 +447,43 @@ export function scan(targetPath = '.', userOptions = {}) {
     maxFileSize: merged.maxFileSize || 1024 * 1024,
   });
 
+  const changedSet = merged.changedOnly ? getChangedFiles(configRoot) : null;
   const baselineSet = merged.baseline ? loadBaseline(merged.baseline) : null;
 
-  const allFindings = [];
-  let totalSuppressed = 0;
-  const allSuppressedDetails = [];
-  let baselineSkipped = 0;
-  const languagesSeen = {};
-
+  const loadedFiles = [];
   for (const file of walkResult.files) {
+    if (changedSet && !changedSet.has(path.normalize(file.path))) {
+      continue;
+    }
     let content;
     try {
       content = fs.readFileSync(file.path, 'utf8');
     } catch {
       continue;
     }
+    loadedFiles.push({ ...file, content });
+  }
+
+  // Build cross-file JS/TS taint links across all loaded files
+  const { sinkLinks } = buildCrossFileTaint(loadedFiles);
+
+  const allFindings = [];
+  let totalSuppressed = 0;
+  let totalExpiredSuppressions = 0;
+  const allSuppressedDetails = [];
+  let baselineSkipped = 0;
+  let crossFileTaintedCount = 0;
+  let testFindingsIgnored = 0;
+  const languagesSeen = {};
+
+  for (const file of loadedFiles) {
+    if (merged.ignoreTests && isTestLikePath(file.relativePath)) {
+      continue;
+    }
 
     languagesSeen[file.language] = (languagesSeen[file.language] || 0) + 1;
 
-    const { findings, suppressed, suppressedDetails } = scanSource(content, {
+    const { findings, suppressed, expiredSuppressions, suppressedDetails } = scanSource(file.content, {
       filePath: file.path,
       relativePath: file.relativePath,
       language: file.language,
@@ -407,15 +492,38 @@ export function scan(targetPath = '.', userOptions = {}) {
     });
 
     totalSuppressed += suppressed;
+    totalExpiredSuppressions += expiredSuppressions || 0;
     if (suppressedDetails && suppressedDetails.length > 0) {
       allSuppressedDetails.push(...suppressedDetails);
     }
 
+    const fileLinks = sinkLinks.get(path.normalize(file.path)) || [];
+
     for (const f of findings) {
+      if (merged.ignoreTests && f.inTestFile) {
+        testFindingsIgnored += 1;
+        continue;
+      }
       if (baselineSet && baselineSet.has(f.fingerprint)) {
         baselineSkipped += 1;
         continue;
       }
+
+      // Apply cross-file taint link if this finding sits inside an exported sink called with untrusted input
+      if (!f.tainted && !f.sanitized && fileLinks.length > 0) {
+        const matchLink = fileLinks.find(
+          (lnk) => f.line >= lnk.lineStart && f.line <= lnk.lineEnd && (f.line === lnk.sinkLine || f.category === 'injection' || f.category === 'filesystem'),
+        );
+        if (matchLink) {
+          f.tainted = true;
+          f.crossFile = true;
+          f.taintSource = `${matchLink.callerFile}:${matchLink.callerLine} → ${matchLink.fnName}(${matchLink.param}) (${matchLink.callerSource})`;
+          f.taintChain = matchLink.chain;
+          f.confidence = 'high';
+          crossFileTaintedCount += 1;
+        }
+      }
+
       allFindings.push(f);
     }
   }
@@ -441,10 +549,10 @@ export function scan(targetPath = '.', userOptions = {}) {
     if (f.sanitized) sanitizedCount += 1;
   }
 
-  const { score, grade } = computeScoreAndGrade(bySeverity, walkResult.files.length);
+  const { score, grade } = computeScoreAndGrade(bySeverity, loadedFiles.length);
   const durationMs = Date.now() - startedAt;
 
-  return {
+  const report = {
     tool: 'sinkhound',
     version: VERSION,
     target: resolvedTarget,
@@ -452,14 +560,17 @@ export function scan(targetPath = '.', userOptions = {}) {
     timestamp: new Date().toISOString(),
     durationMs,
     stats: {
-      filesScanned: walkResult.files.length,
+      filesScanned: loadedFiles.length,
       filesSkipped: walkResult.skipped,
       rulesExecuted: activeRules.length,
       totalFindings: allFindings.length,
       taintedFindings: taintedCount,
+      crossFileTaintedFindings: crossFileTaintedCount,
       sanitizedFindings: sanitizedCount,
       suppressedInline: totalSuppressed,
+      expiredSuppressions: totalExpiredSuppressions,
       suppressedDetails: allSuppressedDetails,
+      testFindingsIgnored,
       baselineSkipped,
       bySeverity,
       byCategory,
@@ -469,4 +580,15 @@ export function scan(targetPath = '.', userOptions = {}) {
     },
     findings: allFindings,
   };
+
+  if (merged.compare) {
+    const comparePath = path.resolve(merged.compare);
+    if (!fs.existsSync(comparePath)) {
+      throw new Error(`Comparison report file not found: ${comparePath}`);
+    }
+    const previousReport = JSON.parse(fs.readFileSync(comparePath, 'utf8'));
+    report.comparison = compareReports(report, previousReport, comparePath);
+  }
+
+  return report;
 }

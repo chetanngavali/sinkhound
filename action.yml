@@ -1,0 +1,70 @@
+name: 'Sinkhound Security Scanner'
+description: 'Zero-dependency SAST and secret scanner with taint tracking, entropy verification, and SARIF reporting.'
+author: 'chetanngavali'
+
+inputs:
+  path:
+    description: 'Directory or file to scan'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Exit non-zero if finding >= level (none, info, low, medium, high, critical)'
+    required: false
+    default: 'high'
+  format:
+    description: 'Output format (pretty, json, sarif, html, markdown, compact)'
+    required: false
+    default: 'sarif'
+  output:
+    description: 'Optional output file path (e.g. sinkhound-results.sarif)'
+    required: false
+    default: 'sinkhound-results.sarif'
+  compare:
+    description: 'Optional previous JSON report path to diff findings against'
+    required: false
+    default: ''
+  changed-only:
+    description: 'Scan only modified/untracked Git files (true/false)'
+    required: false
+    default: 'false'
+  ignore-tests:
+    description: 'Ignore findings in test/spec files (true/false)'
+    required: false
+    default: 'false'
+  fail-on-new:
+    description: 'Fail only on newly introduced findings when compare is set (true/false)'
+    required: false
+    default: 'false'
+
+outputs:
+  report-path:
+    description: 'Path to the generated report file'
+    value: ${{ steps.scan.outputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: '20'
+
+    - id: scan
+      name: Run Sinkhound
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.path }}" "--fail-on" "${{ inputs.fail-on }}" "--format" "${{ inputs.format }}" "--output" "${{ inputs.output }}")
+        if [ -n "${{ inputs.compare }}" ]; then
+          ARGS+=("--compare" "${{ inputs.compare }}")
+        fi
+        if [ "${{ inputs.changed-only }}" = "true" ]; then
+          ARGS+=("--changed-only")
+        fi
+        if [ "${{ inputs.ignore-tests }}" = "true" ]; then
+          ARGS+=("--ignore-tests")
+        fi
+        if [ "${{ inputs.fail-on-new }}" = "true" ]; then
+          ARGS+=("--fail-on-new")
+        fi
+        echo "report-path=${{ inputs.output }}" >> "$GITHUB_OUTPUT"
+        node "${{ github.action_path }}/bin/sinkhound.js" "${ARGS[@]}"

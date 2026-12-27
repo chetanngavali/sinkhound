@@ -35,6 +35,11 @@ export function parseArgs(argv) {
     showSecrets: undefined,
     baseline: undefined,
     writeBaseline: null,
+    compare: null,
+    changedOnly: false,
+    ignoreTests: false,
+    maxFindings: undefined,
+    failOnNew: false,
     noColor: false,
     quiet: false,
     help: false,
@@ -103,6 +108,20 @@ export function parseArgs(argv) {
       opts.baseline = next();
     } else if (arg === '--write-baseline') {
       opts.writeBaseline = next();
+    } else if (arg === '--compare') {
+      opts.compare = next();
+    } else if (arg.startsWith('--compare=')) {
+      opts.compare = arg.slice('--compare='.length);
+    } else if (arg === '--changed-only') {
+      opts.changedOnly = true;
+    } else if (arg === '--ignore-tests') {
+      opts.ignoreTests = true;
+    } else if (arg === '--max-findings') {
+      opts.maxFindings = Number(next());
+    } else if (arg.startsWith('--max-findings=')) {
+      opts.maxFindings = Number(arg.slice('--max-findings='.length));
+    } else if (arg === '--fail-on-new') {
+      opts.failOnNew = true;
     } else if (arg === '--no-color') {
       opts.noColor = true;
     } else if (arg === '-q' || arg === '--quiet') {
@@ -121,6 +140,8 @@ export function parseArgs(argv) {
     const first = positionals[0];
     if (first === 'init') {
       opts.command = 'init';
+    } else if (first === 'hook' && positionals[1] === 'install') {
+      opts.command = 'hook-install';
     } else if (first === 'rules') {
       opts.listRules = true;
     } else if (first === 'explain') {
@@ -147,6 +168,7 @@ function printHelp() {
   USAGE
     sinkhound [path] [options]
     sinkhound init                  Create starter .sinkhoundrc.json
+    sinkhound hook install          Install Git pre-commit hook (blocks high+ on changed files)
     sinkhound rules                 List all built-in security rules
     sinkhound explain <RULE_ID>     Show details and safe/unsafe code examples
 
@@ -163,6 +185,11 @@ function printHelp() {
         --config <file>       Path to custom config JSON
         --baseline <file>     Suppress findings already recorded in baseline JSON
         --write-baseline <f>  Save current finding fingerprints to baseline JSON
+        --compare <file>      Diff findings against a previous JSON report
+        --changed-only        Scan only modified/untracked files in Git
+        --ignore-tests        Ignore findings in test/spec files
+        --max-findings <n>    Exit 1 if total findings exceed <n>
+        --fail-on-new         With --compare, exit 1 only on newly introduced findings
         --no-gitignore        Do not respect .gitignore files
         --show-secrets        Display raw matched secrets instead of masked previews
         --no-color            Disable ANSI colors
@@ -232,13 +259,43 @@ function printRuleExplanation(ruleId) {
   ].join('\n');
 }
 
-function shouldFail(report, failOnLevel) {
+function shouldFail(report, failOnLevel, { maxFindings, failOnNew } = {}) {
+  if (maxFindings !== undefined && !Number.isNaN(maxFindings) && report.stats.totalFindings > maxFindings) {
+    return true;
+  }
+  if (failOnNew && report.comparison) {
+    const newSet = new Set(report.comparison.newFingerprints || []);
+    if (!failOnLevel || failOnLevel === 'none') return newSet.size > 0;
+    const threshold = SEVERITY_RANK[failOnLevel];
+    if (threshold === undefined) {
+      throw new Error(`Invalid --fail-on level "${failOnLevel}". Use none, info, low, medium, high, or critical.`);
+    }
+    return report.findings.some((f) => newSet.has(f.fingerprint) && (SEVERITY_RANK[f.severity] ?? 0) >= threshold);
+  }
   if (!failOnLevel || failOnLevel === 'none') return false;
   const threshold = SEVERITY_RANK[failOnLevel];
   if (threshold === undefined) {
     throw new Error(`Invalid --fail-on level "${failOnLevel}". Use none, info, low, medium, high, or critical.`);
   }
   return report.findings.some((f) => (SEVERITY_RANK[f.severity] ?? 0) >= threshold);
+}
+
+function installPreCommitHook(cwd = process.cwd()) {
+  const gitDir = path.resolve(cwd, '.git');
+  if (!fs.existsSync(gitDir)) {
+    throw new Error('No .git directory found in the current folder.');
+  }
+  const hooksDir = path.join(gitDir, 'hooks');
+  fs.mkdirSync(hooksDir, { recursive: true });
+  const hookPath = path.join(hooksDir, 'pre-commit');
+  const script = [
+    '#!/bin/sh',
+    '# Installed by Sinkhound',
+    'npx sinkhound --changed-only --fail-on high',
+    '',
+  ].join('\n');
+  fs.writeFileSync(hookPath, script, { encoding: 'utf8', mode: 0o755 });
+  return hookPath;
 }
 
 /**
@@ -281,6 +338,12 @@ export function runCli(argv = process.argv.slice(2)) {
       return 0;
     }
 
+    if (opts.command === 'hook-install') {
+      const hookPath = installPreCommitHook();
+      process.stdout.write(`Installed Sinkhound pre-commit hook at ${hookPath}\n`);
+      return 0;
+    }
+
     const report = scan(opts.target, {
       configPath: opts.configPath || undefined,
       minSeverity: opts.minSeverity,
@@ -291,14 +354,25 @@ export function runCli(argv = process.argv.slice(2)) {
       useGitignore: opts.useGitignore,
       showSecrets: opts.showSecrets,
       baseline: opts.baseline,
+      compare: opts.compare || undefined,
+      changedOnly: opts.changedOnly || undefined,
+      ignoreTests: opts.ignoreTests || undefined,
     });
+
+    const format = opts.format || 'pretty';
+
+    if (report.comparison && format !== 'json') {
+      const c = report.comparison;
+      process.stderr.write(
+        `Comparison: +${c.newCount} new, -${c.fixedCount} fixed, ${c.unchangedCount} unchanged\n`,
+      );
+    }
 
     if (opts.writeBaseline) {
       const saved = writeBaseline(opts.writeBaseline, report);
       process.stderr.write(`Baseline saved: ${saved.path} (${saved.count} fingerprints)\n`);
     }
 
-    const format = opts.format || 'pretty';
     const rendered = formatReport(report, format, {
       color: shouldUseColor(opts.noColor),
       quiet: opts.quiet,
@@ -316,7 +390,10 @@ export function runCli(argv = process.argv.slice(2)) {
     }
 
     const failOn = opts.failOn !== undefined ? opts.failOn : 'high';
-    return shouldFail(report, failOn) ? 1 : 0;
+    return shouldFail(report, failOn, {
+      maxFindings: opts.maxFindings,
+      failOnNew: opts.failOnNew,
+    }) ? 1 : 0;
   } catch (err) {
     process.stderr.write(`sinkhound error: ${err.message}\n`);
     return 2;

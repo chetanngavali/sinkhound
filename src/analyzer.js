@@ -149,35 +149,30 @@ export function stripCommentsPreservingLines(content, language) {
 }
 
 /**
- * Parse inline suppression directives:
- *   sinkhound-ignore [RULE_ID, ...]
- *   sinkhound-ignore-next-line [RULE_ID, ...]
+ * Parse inline suppression directives with optional governance metadata:
+ *   sinkhound-ignore [RULE_ID, ...] [--reason "text"] [--expires YYYY-MM-DD]
+ *   sinkhound-ignore-next-line [RULE_ID, ...] [--reason "text"] [--expires YYYY-MM-DD]
  * @param {string[]} lines
- * @returns {Map<number, Set<string>>} 1-indexed line number -> ignored rule IDs ('*' means all)
+ * @param {string} [todayIso] YYYY-MM-DD override for testing expiration
+ * @returns {Map<number, Map<string, { reason: string | null, expires: string | null, expired: boolean }>>}
  */
-export function parseInlineIgnores(lines) {
+export function parseInlineIgnores(lines, todayIso = new Date().toISOString().slice(0, 10)) {
   const ignores = new Map();
-  const directiveRe = /sinkhound-ignore(-next-line)?(?:\s+([A-Z0-9_,\-\s]+))?/i;
+  const directiveRe = /sinkhound-ignore(-next-line)?([^\r\n]*)/i;
+  const reasonRe = /--reason\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i;
+  const expiresRe = /--expires\s+(\d{4}-\d{2}-\d{2})/i;
 
-  function addIgnore(lineNum, ruleList) {
+  function addIgnore(lineNum, ruleIds, meta) {
     if (!ignores.has(lineNum)) {
-      ignores.set(lineNum, new Set());
+      ignores.set(lineNum, new Map());
     }
-    const set = ignores.get(lineNum);
-    if (!ruleList) {
-      set.add('*');
+    const map = ignores.get(lineNum);
+    if (ruleIds.length === 0) {
+      map.set('*', meta);
       return;
     }
-    const tokens = ruleList
-      .split(/[\s,]+/)
-      .map((t) => t.trim().toUpperCase())
-      .filter((t) => /^[A-Z]{2,}-[A-Z0-9]+/.test(t));
-    if (tokens.length === 0) {
-      set.add('*');
-    } else {
-      for (const token of tokens) {
-        set.add(token);
-      }
+    for (const token of ruleIds) {
+      map.set(token, meta);
     }
   }
 
@@ -185,12 +180,52 @@ export function parseInlineIgnores(lines) {
     const match = directiveRe.exec(lines[i]);
     if (!match) continue;
     const isNextLine = Boolean(match[1]);
-    const ruleIds = match[2] || '';
+    let rest = match[2] || '';
+
+    const reasonMatch = reasonRe.exec(rest);
+    const reason = reasonMatch ? (reasonMatch[1] || reasonMatch[2] || reasonMatch[3]) : null;
+    if (reasonMatch) rest = rest.replace(reasonMatch[0], ' ');
+
+    const expiresMatch = expiresRe.exec(rest);
+    const expires = expiresMatch ? expiresMatch[1] : null;
+    if (expiresMatch) rest = rest.replace(expiresMatch[0], ' ');
+
+    const expired = Boolean(expires && expires < todayIso);
+    const tokens = rest
+      .split(/[\s,]+/)
+      .map((t) => t.trim().toUpperCase())
+      .filter((t) => /^[A-Z]{2,}-[A-Z0-9]+/.test(t));
+
     const lineNum = i + 1;
-    addIgnore(isNextLine ? lineNum + 1 : lineNum, ruleIds);
+    addIgnore(isNextLine ? lineNum + 1 : lineNum, tokens, { reason, expires, expired });
   }
 
   return ignores;
+}
+
+/**
+ * Look up suppression status for a rule on a given 1-indexed line.
+ * @param {Map<number, Map<string, { reason: string | null, expires: string | null, expired: boolean }>>} inlineIgnores
+ * @param {number} lineNum
+ * @param {string} ruleId
+ * @returns {{ matched: boolean, active: boolean, reason: string | null, expires: string | null, expired: boolean }}
+ */
+export function getSuppressionStatus(inlineIgnores, lineNum, ruleId) {
+  const entryMap = inlineIgnores.get(lineNum);
+  if (!entryMap) {
+    return { matched: false, active: false, reason: null, expires: null, expired: false };
+  }
+  const meta = entryMap.get(ruleId) || entryMap.get('*');
+  if (!meta) {
+    return { matched: false, active: false, reason: null, expires: null, expired: false };
+  }
+  return {
+    matched: true,
+    active: !meta.expired,
+    reason: meta.reason,
+    expires: meta.expires,
+    expired: meta.expired,
+  };
 }
 
 const TAINT_SOURCES_BY_LANG = {

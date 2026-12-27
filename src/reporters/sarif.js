@@ -72,6 +72,10 @@ export function formatSarif(report) {
       severity: f.severity,
       confidence: f.confidence,
       tainted: f.tainted,
+      crossFile: Boolean(f.crossFile),
+      sanitized: Boolean(f.sanitized),
+      ...(f.sanitizer ? { sanitizer: f.sanitizer } : {}),
+      ...(Array.isArray(f.taintChain) && f.taintChain.length > 0 ? { taintChain: f.taintChain } : {}),
     },
   }));
 
