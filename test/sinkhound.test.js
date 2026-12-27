@@ -180,3 +180,73 @@ test('CLI flags and exit codes work end to end', () => {
   const cleanRes = spawnSync(process.execPath, [BIN, CLEAN_DIR, '--fail-on', 'low'], { encoding: 'utf8' });
   assert.equal(cleanRes.status, 0);
 });
+
+test('version is consistent across package.json, scanner report, and CLI', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const report = scan(CLEAN_DIR, { useGitignore: false });
+  const cliVersion = spawnSync(process.execPath, [BIN, '--version'], { encoding: 'utf8' });
+  assert.equal(pkg.version, '1.1.0');
+  assert.equal(report.version, pkg.version);
+  assert.equal(cliVersion.status, 0);
+  assert.match(cliVersion.stdout.trim(), new RegExp(pkg.version.replace(/\./g, '\\.')));
+});
+
+test('tokenizer skips code-execution rules inside string literals but flags template expressions', () => {
+  const sample = [
+    'const help = "never call eval(userInput) in production";',
+    'const doc = `avoid exec(cmd) here`;',
+    'const real = `${eval(input)}`;',
+  ].join('\n');
+  const { findings } = scanSource(sample, { filePath: 'syntax.js', language: 'javascript' });
+  const evalFindings = findings.filter((f) => f.ruleId === 'INJ-005');
+  const execFindings = findings.filter((f) => f.ruleId === 'INJ-003');
+  assert.equal(evalFindings.length, 1, 'Only eval() inside template expression should be flagged');
+  assert.equal(evalFindings[0].line, 3);
+  assert.equal(execFindings.length, 0, 'exec() inside template literal text should be ignored');
+});
+
+test('multi-hop taint tracking records provenance chains and recognizes sanitizers', () => {
+  const unsanitized = [
+    'const step1 = req.query.id;',
+    'const step2 = step1.trim();',
+    'const step3 = step2.toLowerCase();',
+    'const step4 = step3;',
+    'db.query(`SELECT * FROM users WHERE id = ${step4}`);',
+  ].join('\n');
+  const res1 = scanSource(unsanitized, { filePath: 'flow.js', language: 'javascript' });
+  const sqli1 = res1.findings.find((f) => f.ruleId === 'INJ-001');
+  assert.ok(sqli1, 'Should detect INJ-001');
+  assert.equal(sqli1.tainted, true);
+  assert.equal(sqli1.sanitized, false);
+  assert.ok(Array.isArray(sqli1.taintChain) && sqli1.taintChain.includes('step4'));
+
+  const sanitized = [
+    'const rawId = req.query.id;',
+    'const safeId = parseInt(rawId, 10);',
+    'db.query(`SELECT * FROM users WHERE id = ${safeId}`);',
+  ].join('\n');
+  const res2 = scanSource(sanitized, { filePath: 'safe-flow.js', language: 'javascript' });
+  const sqli2 = res2.findings.find((f) => f.ruleId === 'INJ-001');
+  assert.ok(sqli2, 'Should still surface SQLi pattern for parameterized-query migration');
+  assert.equal(sqli2.tainted, false);
+  assert.equal(sqli2.sanitized, true);
+  assert.equal(sqli2.sanitizer, 'parseInt');
+  assert.equal(sqli2.confidence, 'medium');
+});
+
+test('suppression audit records suppressed inline findings', () => {
+  const sample = [
+    '// sinkhound-ignore-next-line INJ-005',
+    'eval("1 + 1");',
+  ].join('\n');
+  const { findings, suppressed, suppressedDetails } = scanSource(sample, {
+    filePath: 'suppressed.js',
+    language: 'javascript',
+  });
+  assert.equal(findings.length, 0);
+  assert.equal(suppressed, 1);
+  assert.equal(suppressedDetails.length, 1);
+  assert.equal(suppressedDetails[0].ruleId, 'INJ-005');
+  assert.equal(suppressedDetails[0].line, 2);
+  assert.equal(suppressedDetails[0].reason, 'inline-ignore');
+});

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-27)
+
+- Added zero-dependency JS/TS tokenizer (`src/syntax.js`) to distinguish executable code from string literals, comments, and template literal text (while keeping `${...}` expressions classified as code).
+- Reduced false positives for code-execution rules (`INJ-003`–`INJ-006`) by skipping matches strictly inside JS/TS string literals.
+- Upgraded single-file taint tracking in `src/analyzer.js` from 2-hop to multi-hop propagation (up to 5 hops) with full provenance chains (`taintChain`).
+- Added language-aware sanitizer recognition (`parseInt`, `Number`, `encodeURIComponent`, `DOMPurify.sanitize`, `escapeHtml`, `path.basename`, `shlex.quote`, `html.escape`, `htmlspecialchars`, `escapeshellarg`, `strconv.Atoi`, `Integer.parseInt`, etc.) that marks findings as `sanitized` and downgrades confidence instead of boosting to `high`.
+- Added suppression auditing (`suppressedDetails` per finding/line) and test-path awareness (`inTestFile`) in scan reports.
+- Unified version reporting so `src/scanner.js` and `src/cli.js` read `VERSION` directly from `package.json`.
+
 ## 1.0.0 (2026-12-23)
 
 - Initial release of **Sinkhound** — zero-dependency Node.js (ESM) source code vulnerability scanner.

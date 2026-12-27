@@ -1,7 +1,10 @@
 /**
  * Lightweight context analyzer, comment stripper, inline-ignore parser,
- * and single-file taint tracker for zero-dependency static analysis.
+ * sanitizer detector, and multi-hop single-file taint tracker for
+ * zero-dependency static analysis.
  */
+
+import { tokenizeCode, supportsSyntaxAnalysis } from './syntax.js';
 
 const SLASH_COMMENT_LANGS = new Set([
   'javascript', 'typescript', 'go', 'java', 'c', 'cpp', 'csharp', 'rust', 'php', 'css', 'terraform',
@@ -236,6 +239,105 @@ const TAINT_SOURCES_BY_LANG = {
   ],
 };
 
+const SANITIZERS_BY_LANG = {
+  javascript: [
+    { name: 'parseInt', re: /\bparseInt\s*\(/ },
+    { name: 'parseFloat', re: /\bparseFloat\s*\(/ },
+    { name: 'Number', re: /\bNumber\s*\(/ },
+    { name: 'Boolean', re: /\bBoolean\s*\(/ },
+    { name: 'encodeURIComponent', re: /\bencodeURIComponent\s*\(/ },
+    { name: 'encodeURI', re: /\bencodeURI\s*\(/ },
+    { name: 'DOMPurify.sanitize', re: /\bDOMPurify\.sanitize\s*\(/ },
+    { name: 'sanitizeHtml', re: /\bsanitizeHtml\s*\(/ },
+    { name: 'escapeHtml', re: /\bescapeHtml\s*\(/ },
+    { name: 'validator.escape', re: /\bvalidator\.escape\s*\(/ },
+    { name: 'path.basename', re: /\bpath\.basename\s*\(/ },
+  ],
+  typescript: [
+    { name: 'parseInt', re: /\bparseInt\s*\(/ },
+    { name: 'parseFloat', re: /\bparseFloat\s*\(/ },
+    { name: 'Number', re: /\bNumber\s*\(/ },
+    { name: 'Boolean', re: /\bBoolean\s*\(/ },
+    { name: 'encodeURIComponent', re: /\bencodeURIComponent\s*\(/ },
+    { name: 'encodeURI', re: /\bencodeURI\s*\(/ },
+    { name: 'DOMPurify.sanitize', re: /\bDOMPurify\.sanitize\s*\(/ },
+    { name: 'sanitizeHtml', re: /\bsanitizeHtml\s*\(/ },
+    { name: 'escapeHtml', re: /\bescapeHtml\s*\(/ },
+    { name: 'validator.escape', re: /\bvalidator\.escape\s*\(/ },
+    { name: 'path.basename', re: /\bpath\.basename\s*\(/ },
+  ],
+  python: [
+    { name: 'int', re: /\bint\s*\(/ },
+    { name: 'float', re: /\bfloat\s*\(/ },
+    { name: 'html.escape', re: /\bhtml\.escape\s*\(/ },
+    { name: 'markupsafe.escape', re: /\b(?:markupsafe\.)?escape\s*\(/ },
+    { name: 'shlex.quote', re: /\bshlex\.quote\s*\(/ },
+    { name: 'urllib.parse.quote', re: /\burllib\.parse\.quote\s*\(/ },
+    { name: 'os.path.basename', re: /\bos\.path\.basename\s*\(/ },
+  ],
+  php: [
+    { name: 'intval', re: /\bintval\s*\(/ },
+    { name: 'floatval', re: /\bfloatval\s*\(/ },
+    { name: 'htmlspecialchars', re: /\bhtmlspecialchars\s*\(/ },
+    { name: 'htmlentities', re: /\bhtmlentities\s*\(/ },
+    { name: 'mysqli_real_escape_string', re: /\bmysqli_real_escape_string\s*\(/ },
+    { name: 'escapeshellarg', re: /\bescapeshellarg\s*\(/ },
+    { name: 'escapeshellcmd', re: /\bescapeshellcmd\s*\(/ },
+    { name: 'basename', re: /\bbasename\s*\(/ },
+    { name: 'filter_var', re: /\bfilter_var\s*\(/ },
+  ],
+  go: [
+    { name: 'strconv.Atoi', re: /\bstrconv\.Atoi\s*\(/ },
+    { name: 'strconv.ParseInt', re: /\bstrconv\.ParseInt\s*\(/ },
+    { name: 'html.EscapeString', re: /\bhtml\.EscapeString\s*\(/ },
+    { name: 'url.QueryEscape', re: /\burl\.QueryEscape\s*\(/ },
+    { name: 'filepath.Base', re: /\bfilepath\.Base\s*\(/ },
+  ],
+  java: [
+    { name: 'Integer.parseInt', re: /\bInteger\.parseInt\s*\(/ },
+    { name: 'Long.parseLong', re: /\bLong\.parseLong\s*\(/ },
+    { name: 'URLEncoder.encode', re: /\bURLEncoder\.encode\s*\(/ },
+    { name: 'StringEscapeUtils.escapeHtml4', re: /\bStringEscapeUtils\.escapeHtml4\s*\(/ },
+  ],
+  ruby: [
+    { name: 'to_i', re: /\.to_i\b/ },
+    { name: 'to_f', re: /\.to_f\b/ },
+    { name: 'ERB::Util.html_escape', re: /\bERB::Util\.html_escape\b/ },
+    { name: 'CGI.escape', re: /\bCGI\.escape\b/ },
+    { name: 'Shellwords.escape', re: /\bShellwords\.escape\b/ },
+    { name: 'File.basename', re: /\bFile\.basename\b/ },
+  ],
+};
+
+/**
+ * Detect whether an expression invokes a known sanitizer for the language.
+ * @param {string} expr
+ * @param {string} language
+ * @returns {string | null}
+ */
+export function detectSanitizer(expr, language) {
+  const sanitizers = SANITIZERS_BY_LANG[language];
+  if (!sanitizers || !expr) return null;
+  for (const s of sanitizers) {
+    if (s.re.test(expr)) return s.name;
+  }
+  return null;
+}
+
+/**
+ * Check whether a path appears to be a test or spec file.
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+export function isTestLikePath(filePath) {
+  if (!filePath) return false;
+  const normalized = filePath.replace(/\\/g, '/').toLowerCase();
+  return (
+    /(?:^|\/)(?:test|tests|__tests__|spec|specs)\//.test(normalized) ||
+    /\.(?:test|spec)\.[a-z0-9]+$/.test(normalized)
+  );
+}
+
 const ASSIGNMENT_PATTERNS = [
   /^\s*(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*(.+)/,
   /^\s*(?:const|let|var)\s*\{\s*([^}]+)\s*\}\s*=\s*(.+)/,
@@ -257,12 +359,15 @@ export function hasDirectTaintSource(line, language) {
 
 /**
  * Track untrusted variables assigned from HTTP/CLI inputs within a file.
- * Supports 2-hop propagation (e.g., `const a = req.query.id; const b = a.trim();`).
+ * Supports multi-hop propagation (default up to 5 hops), provenance chains,
+ * and language-aware sanitizer recognition.
  * @param {string[]} codeLines
  * @param {string} language
- * @returns {Map<string, { line: number, source: string }>}
+ * @param {object} [options]
+ * @param {number} [options.maxHops=5]
+ * @returns {Map<string, { line: number, source: string, sanitized: boolean, sanitizer: string | null, chain: string[] }>}
  */
-export function trackTaintedVariables(codeLines, language) {
+export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {}) {
   const sources = TAINT_SOURCES_BY_LANG[language];
   const tainted = new Map();
   if (!sources) return tainted;
@@ -297,9 +402,16 @@ export function trackTaintedVariables(codeLines, language) {
     for (const srcRe of sources) {
       const m = srcRe.exec(a.rhs);
       if (m) {
+        const sanitizer = detectSanitizer(a.rhs, language);
         for (const name of a.names) {
           if (!tainted.has(name)) {
-            tainted.set(name, { line: a.line, source: m[0] });
+            tainted.set(name, {
+              line: a.line,
+              source: m[0],
+              sanitized: Boolean(sanitizer),
+              sanitizer,
+              chain: [m[0], name],
+            });
           }
         }
         break;
@@ -307,18 +419,30 @@ export function trackTaintedVariables(codeLines, language) {
     }
   }
 
-  // Pass 2 & 3: propagate taint across variable copies / string transforms
-  for (let hop = 0; hop < 2; hop += 1) {
+  // Pass 2..N: propagate taint across variable copies / transforms / sanitizers
+  for (let hop = 0; hop < maxHops; hop += 1) {
+    let added = false;
     for (const a of assignments) {
       const srcVar = findTaintedReference(a.rhs, tainted);
       if (srcVar && a.line >= srcVar.line) {
+        const rhsSanitizer = detectSanitizer(a.rhs, language);
+        const sanitized = Boolean(srcVar.sanitized || rhsSanitizer);
+        const sanitizer = rhsSanitizer || srcVar.sanitizer || null;
         for (const name of a.names) {
           if (!tainted.has(name)) {
-            tainted.set(name, { line: a.line, source: `${srcVar.name} (${srcVar.source})` });
+            tainted.set(name, {
+              line: a.line,
+              source: `${srcVar.name} (${srcVar.source})`,
+              sanitized,
+              sanitizer,
+              chain: [...(srcVar.chain || [srcVar.source, srcVar.name]), name],
+            });
+            added = true;
           }
         }
       }
     }
+    if (!added) break;
   }
 
   return tainted;
@@ -327,8 +451,8 @@ export function trackTaintedVariables(codeLines, language) {
 /**
  * Find the first tainted variable referenced in a line of code.
  * @param {string} line
- * @param {Map<string, { line: number, source: string }>} taintedVars
- * @returns {{ name: string, line: number, source: string } | null}
+ * @param {Map<string, { line: number, source: string, sanitized?: boolean, sanitizer?: string | null, chain?: string[] }>} taintedVars
+ * @returns {{ name: string, line: number, source: string, sanitized: boolean, sanitizer: string | null, chain: string[] } | null}
  */
 export function findTaintedReference(line, taintedVars) {
   if (!taintedVars || taintedVars.size === 0) return null;
@@ -337,7 +461,14 @@ export function findTaintedReference(line, taintedVars) {
     const prefix = name.startsWith('$') ? '' : '\\b';
     const re = new RegExp(`${prefix}${escaped}\\b`);
     if (re.test(line)) {
-      return { name, ...info };
+      return {
+        name,
+        line: info.line,
+        source: info.source,
+        sanitized: Boolean(info.sanitized),
+        sanitizer: info.sanitizer || null,
+        chain: info.chain || [info.source, name],
+      };
     }
   }
   return null;
@@ -353,11 +484,13 @@ export function analyzeFileContext(content, language) {
   const codeLines = stripCommentsPreservingLines(content, language);
   const inlineIgnores = parseInlineIgnores(rawLines);
   const taintedVars = trackTaintedVariables(codeLines, language);
+  const tokens = supportsSyntaxAnalysis(language) ? tokenizeCode(content, language) : [];
 
   return {
     rawLines,
     codeLines,
     inlineIgnores,
     taintedVars,
+    tokens,
   };
 }

@@ -4,9 +4,12 @@ import path from 'node:path';
 import { walkTarget, detectLanguage } from './walker.js';
 import {
   analyzeFileContext,
+  detectSanitizer,
   findTaintedReference,
   hasDirectTaintSource,
+  isTestLikePath,
 } from './analyzer.js';
+import { isPositionInString } from './syntax.js';
 import { maskSecret } from './entropy.js';
 import {
   getRules,
@@ -14,6 +17,24 @@ import {
   SEVERITY_WEIGHT,
 } from './rules/index.js';
 import { loadConfig } from './config.js';
+
+const PACKAGE_JSON = JSON.parse(
+  fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+);
+export const VERSION = PACKAGE_JSON.version;
+
+// Rules whose match anchor must be real executable code (not inside a JS/TS string literal)
+const CODE_ONLY_RULE_IDS = new Set([
+  'INJ-003',
+  'INJ-004',
+  'INJ-005',
+  'INJ-006',
+]);
+
+function downgradeConfidence(level) {
+  if (level === 'high') return 'medium';
+  return 'low';
+}
 
 /**
  * Build a line-start offset index for O(log n) offset -> line/column conversion.
@@ -118,6 +139,8 @@ export function scanSource(content, options = {}) {
   const findings = [];
   const seen = new Set();
   let suppressed = 0;
+  const suppressedDetails = [];
+  const inTestFile = isTestLikePath(relativePath);
 
   for (const rule of rules) {
     if (
@@ -147,8 +170,24 @@ export function scanSource(content, options = {}) {
       const start = offsetToLineCol(offsets, match.index);
       const lineText = ctx.rawLines[start.line - 1] ?? '';
 
+      const inStringLiteral =
+        !useRaw && ctx.tokens.length > 0
+          ? isPositionInString(ctx.tokens, rawOffsets, start.line, start.column)
+          : false;
+
+      // Avoid false positives when code-execution patterns appear strictly inside JS/TS string literals
+      if (inStringLiteral && (rule.codeOnly || CODE_ONLY_RULE_IDS.has(rule.id))) {
+        continue;
+      }
+
       if (isRuleIgnoredOnLine(ctx.inlineIgnores, start.line, rule.id)) {
         suppressed += 1;
+        suppressedDetails.push({
+          ruleId: rule.id,
+          file: relativePath,
+          line: start.line,
+          reason: 'inline-ignore',
+        });
         continue;
       }
 
@@ -162,6 +201,8 @@ export function scanSource(content, options = {}) {
           lineText,
           codeLineText: ctx.codeLines[start.line - 1] ?? '',
           taintedVars: ctx.taintedVars,
+          inStringLiteral,
+          inTestFile,
         });
         if (!ok) continue;
       }
@@ -179,22 +220,43 @@ export function scanSource(content, options = {}) {
         ? (rule.maskGroup ? match[0].split(secretValue).join(maskedValue).slice(0, 120) : maskedValue)
         : match[0].slice(0, 120);
 
-      // Taint detection boosts confidence and surfaces dataflow hint
+      // Taint detection boosts confidence; recognized sanitizers downgrade confidence
       let tainted = false;
       let taintSource = null;
+      let sanitized = false;
+      let sanitizer = null;
+      let taintChain = null;
       let confidence = rule.confidence;
       if (rule.taintBoost) {
         const codeLine = ctx.codeLines[start.line - 1] ?? '';
+        const inlineSanitizer = detectSanitizer(codeLine, language);
         if (hasDirectTaintSource(codeLine, language)) {
-          tainted = true;
-          taintSource = 'direct request/user input';
-          confidence = 'high';
+          if (inlineSanitizer) {
+            sanitized = true;
+            sanitizer = inlineSanitizer;
+            taintSource = `sanitized by ${inlineSanitizer}`;
+            confidence = downgradeConfidence(confidence);
+          } else {
+            tainted = true;
+            taintSource = 'direct request/user input';
+            taintChain = ['request/user input'];
+            confidence = 'high';
+          }
         } else {
           const taintRef = findTaintedReference(codeLine, ctx.taintedVars);
           if (taintRef && taintRef.line <= start.line) {
-            tainted = true;
-            taintSource = `${taintRef.name} ← ${taintRef.source} (line ${taintRef.line})`;
-            confidence = 'high';
+            if (inlineSanitizer || taintRef.sanitized) {
+              sanitized = true;
+              sanitizer = inlineSanitizer || taintRef.sanitizer;
+              taintSource = `${taintRef.name} sanitized by ${sanitizer} (line ${taintRef.line})`;
+              taintChain = taintRef.chain || null;
+              confidence = downgradeConfidence(confidence);
+            } else {
+              tainted = true;
+              taintSource = `${taintRef.name} ← ${taintRef.source} (line ${taintRef.line})`;
+              taintChain = taintRef.chain || null;
+              confidence = 'high';
+            }
           }
         }
       }
@@ -234,6 +296,10 @@ export function scanSource(content, options = {}) {
         remediation: rule.remediation,
         tainted,
         taintSource,
+        taintChain,
+        sanitized,
+        sanitizer,
+        inTestFile,
         fingerprint: computeFingerprint(rule.id, relativePath, lineText),
         contextBefore: shouldMask ? [] : contextBefore,
         contextAfter: shouldMask ? [] : contextAfter,
@@ -241,7 +307,7 @@ export function scanSource(content, options = {}) {
     }
   }
 
-  return { findings, suppressed };
+  return { findings, suppressed, suppressedDetails };
 }
 
 /**
@@ -318,6 +384,7 @@ export function scan(targetPath = '.', userOptions = {}) {
 
   const allFindings = [];
   let totalSuppressed = 0;
+  const allSuppressedDetails = [];
   let baselineSkipped = 0;
   const languagesSeen = {};
 
@@ -331,7 +398,7 @@ export function scan(targetPath = '.', userOptions = {}) {
 
     languagesSeen[file.language] = (languagesSeen[file.language] || 0) + 1;
 
-    const { findings, suppressed } = scanSource(content, {
+    const { findings, suppressed, suppressedDetails } = scanSource(content, {
       filePath: file.path,
       relativePath: file.relativePath,
       language: file.language,
@@ -340,6 +407,9 @@ export function scan(targetPath = '.', userOptions = {}) {
     });
 
     totalSuppressed += suppressed;
+    if (suppressedDetails && suppressedDetails.length > 0) {
+      allSuppressedDetails.push(...suppressedDetails);
+    }
 
     for (const f of findings) {
       if (baselineSet && baselineSet.has(f.fingerprint)) {
@@ -362,11 +432,13 @@ export function scan(targetPath = '.', userOptions = {}) {
   const bySeverity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
   const byCategory = {};
   let taintedCount = 0;
+  let sanitizedCount = 0;
 
   for (const f of allFindings) {
     bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
     byCategory[f.category] = (byCategory[f.category] || 0) + 1;
     if (f.tainted) taintedCount += 1;
+    if (f.sanitized) sanitizedCount += 1;
   }
 
   const { score, grade } = computeScoreAndGrade(bySeverity, walkResult.files.length);
@@ -374,7 +446,7 @@ export function scan(targetPath = '.', userOptions = {}) {
 
   return {
     tool: 'sinkhound',
-    version: '1.0.0',
+    version: VERSION,
     target: resolvedTarget,
     configPath,
     timestamp: new Date().toISOString(),
@@ -385,7 +457,9 @@ export function scan(targetPath = '.', userOptions = {}) {
       rulesExecuted: activeRules.length,
       totalFindings: allFindings.length,
       taintedFindings: taintedCount,
+      sanitizedFindings: sanitizedCount,
       suppressedInline: totalSuppressed,
+      suppressedDetails: allSuppressedDetails,
       baselineSkipped,
       bySeverity,
       byCategory,

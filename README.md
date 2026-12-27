@@ -57,12 +57,13 @@ The scanner produces actionable findings mapped to **Common Weakness Enumeration
 - **Zero Runtime Dependencies:** Built using native Node.js modules, reducing third-party runtime dependency exposure.
 - **78 Built-in Security Rules:** Covers secrets, injection, web security, cryptography, filesystem security, deserialization, infrastructure, supply chain, and memory safety.
 - **Multi-Language Analysis:** Scans JavaScript, TypeScript, Python, PHP, Go, Java, Ruby, C/C++, Rust, Shell, HTML, YAML, Dockerfile, Terraform, and `.env` files.
-- **Taint-Flow Hints:** Identifies potential relationships between untrusted input sources, variable assignments, and dangerous sinks.
+- **Syntax-Aware Filtering (JS/TS):** Uses a lightweight zero-dependency tokenizer to avoid false positives when dangerous call patterns appear inside string literals or template text.
+- **Multi-Hop Taint Tracking & Sanitizer Recognition:** Tracks untrusted input up to 5 hops with provenance chains and recognizes common sanitizers across JS/TS, Python, PHP, Go, Java, and Ruby to adjust confidence scoring.
 - **Secret Detection:** Uses Shannon entropy analysis and placeholder filtering to identify potentially exposed credentials.
 - **Secret Masking:** Masks matched secret values by default to reduce accidental credential exposure in reports and CI logs.
 - **Six Reporting Formats:** Supports Pretty, JSON, SARIF, HTML, Markdown, and Compact output.
 - **Baseline Support:** Helps teams introduce security scanning into existing repositories while prioritizing newly introduced findings.
-- **Inline Suppressions:** Allows developers to suppress reviewed findings directly in source code.
+- **Inline Suppressions & Auditing:** Allows developers to suppress reviewed findings directly in source code while recording suppression details in report metadata.
 - **CI/CD Integration:** Supports automated security scanning workflows through GitHub Actions.
 
 ---

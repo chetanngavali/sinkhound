@@ -1,12 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { scan, writeBaseline } from './scanner.js';
+import { scan, writeBaseline, VERSION } from './scanner.js';
 import { formatReport, FORMATS } from './reporters/index.js';
 import { shouldUseColor } from './reporters/pretty.js';
 import { RULES, CATEGORIES, SEVERITY_RANK, getRuleById } from './rules/index.js';
 import { createStarterConfig } from './config.js';
-
-const VERSION = '1.0.0';
 
 function splitCsv(values) {
   return values
