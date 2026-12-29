@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 (2026-12-29)
+
+- Added constant-format width estimator (`estimateMaxFormatLength()`) in `src/memory/copy-analysis.js` for `sprintf()`:
+  - Bounded integer/char/pointer formats fitting destination capacity (e.g. `sprintf(buf, "%d", count)` into `char buf[32]`) are classified `fits` (`PROTECTED`) instead of falsely flagged as overflow.
+  - Bounded formats exceeding destination capacity (e.g. `sprintf(buf, "%d", count)` into `char buf[4]`) are classified `overflow` (`LIKELY_EXPLOITABLE`).
+  - Unbounded `%s` / dynamic formats into larger buffers return `unknown-source-length` (`NEEDS_REVIEW`).
+- Added multi-language regression benchmark harness (`src/benchmark.js`, `runBenchmark()`, `DEFAULT_BENCHMARK_CASES`) evaluating separate True-Positive and False-Positive corpora across JS/TS, Python, PHP, C/C++, Go, Java, and Ruby, reporting precision, recall, false-positive rate, and per-language coverage.
+- Added benchmark & `sprintf` precision regression tests in `test/benchmark.test.js`.
+- Preserved all 81 existing rules and zero runtime/dev dependencies.
+
 ## 2.0.3 (2026-12-29)
 
 - Added per-method scope tracking for PHP taint analysis (`src/analyzer.js`, `src/scanner.js`, `PHP-002`) so tainted local variables in one method no longer bleed into unrelated methods in the same class.

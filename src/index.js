@@ -53,7 +53,7 @@ export { verifyTaintFlow } from './taint/verification.js';
 export { extractBufferCapacities, resolveLiteralLength } from './memory/buffer-analysis.js';
 export { analyzeIntegers } from './memory/integer-analysis.js';
 export { analyzeAllocations } from './memory/allocation-analysis.js';
-export { analyzeCopyOperation } from './memory/copy-analysis.js';
+export { analyzeCopyOperation, estimateMaxFormatLength } from './memory/copy-analysis.js';
 export { analyzeBoundsAndLifetime } from './memory/bounds-analysis.js';
 export { verifyMemorySafety } from './memory/verification.js';
 export {
@@ -67,3 +67,4 @@ export {
   buildClassificationSummary,
   validateClassificationInvariants,
 } from './classifier.js';
+export { runBenchmark, DEFAULT_BENCHMARK_CASES } from './benchmark.js';

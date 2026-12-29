@@ -1,6 +1,6 @@
 {
   "name": "sinkhound",
-  "version": "2.0.3",
+  "version": "2.1.0",
   "description": "Zero-dependency source code vulnerability scanner with taint hints, entropy-verified secret detection, CWE/OWASP mappings, SARIF, and interactive HTML reports.",
   "type": "module",
   "main": "./src/index.js",
@@ -25,7 +25,7 @@
   "scripts": {
     "start": "node ./bin/sinkhound.js",
     "test": "node --test test/*.test.js",
-    "scan:self": "node ./bin/sinkhound.js . --exclude test --exclude src/rules --fail-on high",
+    "scan:self": "node ./bin/sinkhound.js . --exclude test --exclude src/rules --exclude src/benchmark.js --fail-on high",
     "pack:check": "npm pack --dry-run",
     "prepublishOnly": "npm test"
   },

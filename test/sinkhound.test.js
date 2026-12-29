@@ -190,7 +190,7 @@ test('version is consistent across package.json, scanner report, and CLI', () =>
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const report = scan(CLEAN_DIR, { useGitignore: false });
   const cliVersion = spawnSync(process.execPath, [BIN, '--version'], { encoding: 'utf8' });
-  assert.equal(pkg.version, '2.0.3');
+  assert.equal(pkg.version, '2.1.0');
   assert.equal(VERSION, pkg.version);
   assert.equal(report.version, pkg.version);
   assert.equal(cliVersion.status, 0);
