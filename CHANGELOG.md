@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 (2026-12-29)
+
+- Fixed truncated stdout output on Linux/macOS pipes for large JSON/SARIF reports by setting `process.exitCode` instead of calling `process.exit()` in `bin/sinkhound.js`.
+
 ## 2.0.0 (2026-12-29)
 
 **Sinkhound v2.0.0 — Evidence-Based Static Application Security Testing**
