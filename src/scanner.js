@@ -13,6 +13,14 @@ import {
 } from './analyzer.js';
 import { isPositionInString } from './syntax.js';
 import { buildCrossFileTaint } from './taint.js';
+import { buildCallGraph } from './callgraph.js';
+import {
+  analyzeReachability,
+  getReachabilityForFinding,
+  summarizeReachability,
+} from './reachability.js';
+import { verifyFinding, summarizeVerification } from './verifier.js';
+import { buildClassificationSummary } from './classifier.js';
 import { maskSecret } from './entropy.js';
 import {
   getRules,
@@ -279,7 +287,7 @@ export function scanSource(content, options = {}) {
         ? [{ line: start.line + 1, text: ctx.rawLines[start.line] }]
         : [];
 
-      findings.push({
+      const finding = {
         ruleId: rule.id,
         title: rule.title,
         category: rule.category,
@@ -307,7 +315,10 @@ export function scanSource(content, options = {}) {
         fingerprint: computeFingerprint(rule.id, relativePath, lineText),
         contextBefore: shouldMask ? [] : contextBefore,
         contextAfter: shouldMask ? [] : contextAfter,
-      });
+      };
+
+      finding.verification = verifyFinding(finding, ctx);
+      findings.push(finding);
     }
   }
 
@@ -464,8 +475,10 @@ export function scan(targetPath = '.', userOptions = {}) {
     loadedFiles.push({ ...file, content });
   }
 
-  // Build cross-file JS/TS taint links across all loaded files
+  // Build cross-file JS/TS taint links and project-wide call graph / reachability
   const { sinkLinks } = buildCrossFileTaint(loadedFiles);
+  const callGraph = buildCallGraph(loadedFiles);
+  const reachability = analyzeReachability(callGraph);
 
   const allFindings = [];
   let totalSuppressed = 0;
@@ -498,6 +511,7 @@ export function scan(targetPath = '.', userOptions = {}) {
     }
 
     const fileLinks = sinkLinks.get(path.normalize(file.path)) || [];
+    const fileCtx = analyzeFileContext(file.content, file.language);
 
     for (const f of findings) {
       if (merged.ignoreTests && f.inTestFile) {
@@ -510,11 +524,13 @@ export function scan(targetPath = '.', userOptions = {}) {
       }
 
       // Apply cross-file taint link if this finding sits inside an exported sink called with untrusted input
+      let matchedCrossFileLink = null;
       if (!f.tainted && !f.sanitized && fileLinks.length > 0) {
         const matchLink = fileLinks.find(
           (lnk) => f.line >= lnk.lineStart && f.line <= lnk.lineEnd && (f.line === lnk.sinkLine || f.category === 'injection' || f.category === 'filesystem'),
         );
         if (matchLink) {
+          matchedCrossFileLink = matchLink;
           f.tainted = true;
           f.crossFile = true;
           f.taintSource = `${matchLink.callerFile}:${matchLink.callerLine} → ${matchLink.fnName}(${matchLink.param}) (${matchLink.callerSource})`;
@@ -523,6 +539,9 @@ export function scan(targetPath = '.', userOptions = {}) {
           crossFileTaintedCount += 1;
         }
       }
+
+      const reachInfo = getReachabilityForFinding(f, reachability);
+      f.verification = verifyFinding(f, fileCtx, reachInfo, matchedCrossFileLink);
 
       allFindings.push(f);
     }
@@ -567,6 +586,10 @@ export function scan(targetPath = '.', userOptions = {}) {
       taintedFindings: taintedCount,
       crossFileTaintedFindings: crossFileTaintedCount,
       sanitizedFindings: sanitizedCount,
+      callGraph: callGraph.stats,
+      reachability: summarizeReachability(reachability),
+      verification: summarizeVerification(allFindings),
+      classification: buildClassificationSummary(allFindings),
       suppressedInline: totalSuppressed,
       expiredSuppressions: totalExpiredSuppressions,
       suppressedDetails: allSuppressedDetails,

@@ -19,6 +19,9 @@ import {
   maskSecret,
   writeBaseline,
   compareReports,
+  verifyFinding,
+  detectDeadOrUnreachableCode,
+  detectPlatformGuards,
   VERSION,
 } from '../src/index.js';
 
@@ -187,7 +190,7 @@ test('version is consistent across package.json, scanner report, and CLI', () =>
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const report = scan(CLEAN_DIR, { useGitignore: false });
   const cliVersion = spawnSync(process.execPath, [BIN, '--version'], { encoding: 'utf8' });
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '2.0.0');
   assert.equal(VERSION, pkg.version);
   assert.equal(report.version, pkg.version);
   assert.equal(cliVersion.status, 0);
@@ -459,4 +462,54 @@ test('policy flags --ignore-tests, --max-findings, and --fail-on-new work', () =
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('verification engine classifies taint, sanitizers, dead code, metadata, and platform guards', () => {
+  // Vulnerable fixtures include confirmed taint-linked findings & summary stats
+  const report = scan(VULN_DIR, { useGitignore: false });
+  assert.ok(report.stats.verification, 'Report should include stats.verification summary');
+  assert.ok(report.stats.verification.confirmed >= 1, 'Expected at least one confirmed finding');
+  const sqli = report.findings.find((f) => f.ruleId === 'INJ-001' && f.file.endsWith('app.js'));
+  assert.equal(sqli.verification.verdict, 'confirmed');
+  assert.ok(sqli.verification.evidence.some((e) => e.signal === 'taint-flow'));
+  assert.match(sqli.verification.explanation, /confirmed/i);
+  assert.equal(sqli.verification.context.enclosingFunction, 'registerRoutes');
+
+  // Dead / unreachable code after return reduces score
+  const deadSample = [
+    'function run(cmd) {',
+    '  return 0;',
+    '  eval(cmd);',
+    '}',
+  ].join('\n');
+  const deadRes = scanSource(deadSample, { filePath: 'dead.js', language: 'javascript' });
+  const deadEval = deadRes.findings.find((f) => f.ruleId === 'INJ-005');
+  assert.ok(deadEval);
+  assert.equal(deadEval.verification.context.unreachable, true);
+  assert.ok(deadEval.verification.evidence.some((e) => e.signal === 'unreachable-code'));
+
+  // Helper check for #if 0 and platform guards
+  const cLines = ['#ifdef _WIN32', 'system(cmd);', '#endif'];
+  assert.match(detectPlatformGuards(cLines, 2, 'c'), /_WIN32/);
+  const ifFalseLines = ['if (false) {', '  eval(x);', '}'];
+  assert.equal(detectDeadOrUnreachableCode(ifFalseLines, ifFalseLines, 2).unreachable, true);
+
+  // Sanitized finding gets downgraded by sanitizer evidence
+  const sanitized = [
+    'const rawId = req.query.id;',
+    'const safeId = parseInt(rawId, 10);',
+    'db.query(`SELECT * FROM users WHERE id = ${safeId}`);',
+  ].join('\n');
+  const sanRes = scanSource(sanitized, { filePath: 'san.js', language: 'javascript' });
+  const sanSqli = sanRes.findings.find((f) => f.ruleId === 'INJ-001');
+  assert.ok(sanSqli.verification.evidence.some((e) => e.signal === 'sanitizer-detected'));
+  assert.ok(sanSqli.verification.score < sqli.verification.score);
+
+  // Metadata property context reduces score
+  const metaVerification = verifyFinding(
+    { line: 1, match: 'eval(x)', confidence: 'high', severity: 'high', language: 'javascript' },
+    { codeLines: ['  bad: "eval(x)",'], rawLines: ['  bad: "eval(x)",'] },
+  );
+  assert.equal(metaVerification.context.isInvocation, false);
+  assert.ok(metaVerification.evidence.some((e) => e.signal === 'non-invocation-context'));
 });

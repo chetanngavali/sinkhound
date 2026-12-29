@@ -169,6 +169,17 @@ export function formatPretty(report, options = {}) {
   if (suppressedInline > 0) metaNotes.push(`${suppressedInline} ignored inline`);
   if (baselineSkipped > 0) metaNotes.push(`${baselineSkipped} in baseline`);
   lines.push(`  ${s.dim(metaNotes.join('  ·  '))}`);
+
+  const cls = report.stats.classification?.byVerdict;
+  if (cls && totalFindings > 0) {
+    lines.push(
+      `  ${s.dim('Verification:')} ` +
+      `${cls.confirmed || 0} confirmed  ·  ` +
+      `${cls.likely || 0} likely  ·  ` +
+      `${cls['needs-review'] || 0} needs-review  ·  ` +
+      `${cls['likely-false-positive'] || 0} likely-fp`,
+    );
+  }
   lines.push('');
 
   return lines.join('\n');

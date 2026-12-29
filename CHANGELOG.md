@@ -1,5 +1,69 @@
 # Changelog
 
+## 2.0.0 (2026-12-29)
+
+**Sinkhound v2.0.0 — Evidence-Based Static Application Security Testing**
+
+- **Verification Engine (`src/verifier.js`)**: Adds per-finding evidence records, context extraction, invocation detection, dead/unreachable-code checks, platform-guard awareness, and unified 7-section verification reports (`RULE` → `TAINT` → `CALL GRAPH` → `MEMORY` → `PLATFORM` → `SANDBOX` → `ASSESSMENT`).
+- **Call Graph & Reachability (`src/callgraph.js`, `src/reachability.js`)**: Project-wide caller tracing across ESM/CJS imports and re-exports, recursion-safe BFS reachability (`REACHABLE` / `UNREACHABLE` / `UNKNOWN`), and dynamic-dispatch uncertainty preservation.
+- **Modular Taint Verification (`src/taint/`)**: Dedicated source, sink, context-sensitive sanitizer, propagation, flow, and verification modules (never trusting sanitizer names blindly, detecting parameterized SQL queries, and reusing `src/taint.js`).
+- **Memory-Safety Analysis (`src/memory/`)**: Buffer capacity extraction, integer overflow/narrowing checks, under-allocation (`malloc(strlen(s))`), source-vs-destination copy/format checks, and off-by-one/UAF/double-free indicators.
+- **Platform & Sandbox Boundaries (`src/platform.js`)**: Preprocessor stack parsing (`#ifdef`/`#ifndef`/`#if`/`#elif`/`#else`/`#endif`), Windows/Linux/macOS/Android/WASM exposure checks, and `CONTAINED_IN_SANDBOX` containment safeguards.
+- **Unified Classification & Reporting (`src/classifier.js`)**: Strict confidence-vs-severity separation, evidence-gated `confirmed` verdict invariant, explicit conflict & missing-evidence tracking, and consistent verification summaries across JSON, Markdown, and Pretty reporters.
+- **Release-Candidate Audit**: 113/113 automated tests passing (including 10 RC tests), 81 built-in rules preserved, and zero runtime/dev dependencies.
+
+## 2.0.0-beta.1 (2026-12-29)
+
+- Added unified evidence-based classifier (`src/classifier.js`) consolidating rule, taint, call graph, memory-safety, platform, and sandbox evidence.
+- Enforced strict invariants:
+  - Confidence is strictly separated from severity (severity is never mutated).
+  - No finding is labelled `confirmed` without concrete taint-flow or memory-safety proof on an active invocation.
+  - Conflicting and missing evidence are explicitly preserved (`conflicts`, `missingEvidence`).
+  - Uncertain findings are never silently suppressed; original finding metadata is preserved for auditability.
+- Added `groupFindings()` (by verdict, severity, and verification status), `buildClassificationSummary()`, and `validateClassificationInvariants()`.
+- Updated Markdown and Pretty reporters with Verification Summary breakdowns, verdict/confidence tags, and conflict indicators (JSON retains full structured verification & classification payloads).
+- Existing 81 rules, CLI compatibility, and zero runtime dependencies remain unchanged.
+
+## 2.0.0-alpha.4 (2026-12-29)
+
+- Added zero-dependency memory-safety analysis engine under `src/memory/`:
+  - `src/memory/buffer-analysis.js` — stack/heap buffer capacity and string literal length extraction.
+  - `src/memory/integer-analysis.js` — allocation arithmetic overflow and integer narrowing detection.
+  - `src/memory/allocation-analysis.js` — `malloc(strlen(s))` missing-NUL under-allocation and unchecked allocation checks.
+  - `src/memory/copy-analysis.js` — source length vs. destination capacity comparison for `strcpy`/`strcat`/`sprintf`/`vsprintf`/`strncpy`/`snprintf`/`memcpy`/`memmove`, plus dynamic format-string detection.
+  - `src/memory/bounds-analysis.js` — off-by-one loops, use-after-free, and double-free indicators.
+  - `src/memory/verification.js` — evidence-based memory-safety verdicts (`LIKELY_EXPLOITABLE`, `PROTECTED`, `NEEDS_REVIEW`, `LIKELY_FALSE_POSITIVE`).
+- Added platform, conditional-compilation (`#ifdef`/`#ifndef`/`#if`/`#elif`/`#else`/`#endif`), and sandbox/trust-boundary analyzer (`src/platform.js`), including `evaluatePlatformExposure()` and `CONTAINED_IN_SANDBOX` safeguard.
+- Added unified 7-section verification report (`finding.verification.unified` and `formatUnifiedVerification()`) combining rule, taint, call graph, memory safety, platform restrictions, sandbox boundaries, and final assessment.
+- Preserved all 81 existing rules, CLI behavior, and zero runtime dependencies.
+
+## 2.0.0-alpha.3 (2026-12-29)
+
+- Added modular zero-dependency taint verification pipeline under `src/taint/` (reusing `src/taint.js` for cross-file link resolution):
+  - `src/taint/sources.js` — HTTP requests, URL/query params, file/env inputs, IPC messages, JSON inputs, network sockets, and CLI inputs.
+  - `src/taint/sinks.js` — SQL, command, HTML/XSS, JS execution, filesystem, deserialization, memory-unsafe sinks, plus parameterized SQL query detection.
+  - `src/taint/sanitizers.js` — context-sensitive sanitizer validation distinguishing `effective`, `wrong-context`, `unverified-name-only`, and `none` (never trusts sanitizer names blindly).
+  - `src/taint/propagation.js` — multi-hop assignment, object property, concatenation, and template-literal propagation.
+  - `src/taint/flow.js` — source-to-sink flow builder (`SOURCE → ... → SINK`) and `formatTaintFlow()` formatter.
+  - `src/taint/verification.js` — evidence-based taint verdict classifier (`LIKELY_EXPLOITABLE`, `PROTECTED`, `UNKNOWN`, `LIKELY_FALSE_POSITIVE`, `NEEDS_REVIEW`).
+- Integrated `finding.verification.taint` into `src/verifier.js` and `src/scanner.js`, and re-exported all taint verification helpers from `src/index.js`.
+- Preserved all 81 existing detection rules, reachability safeguards, and zero runtime dependencies.
+
+## 2.0.0-alpha.2 (2026-12-29)
+
+- Added zero-dependency project-wide call graph indexer (`src/callgraph.js`) supporting direct calls, ES module imports/default imports/re-exports (`export { ... } from`, `export * from`), CommonJS `require()` / `module.exports`, namespace calls, and cross-file caller edges.
+- Added conservative, recursion-safe reachability engine (`src/reachability.js`) classifying functions as `REACHABLE`, `UNREACHABLE`, or `UNKNOWN` with shortest `callPath` tracking and formatted call trees.
+- Preserved dynamic-dispatch uncertainty: dynamic `import()`, reflection, `globalThis[name]()` calls, `eval`/`Function`, callbacks, function pointers, virtual methods, and plugin registration return `UNKNOWN` instead of falsely marking code dead.
+- Integrated call graph and reachability evidence into `src/verifier.js` and `src/scanner.js` (`finding.verification.reachability`, `stats.callGraph`, `stats.reachability`). Reachability alone never escalates a finding to `confirmed` without attacker-control evidence.
+- Existing v1.3.0 detection rules and zero runtime dependencies remain unchanged.
+
+## 2.0.0-alpha.1 (2026-12-29)
+
+- Added zero-dependency evidence-based verification engine (`src/verifier.js`) without changing existing detection rules or dependency architecture.
+- Added per-finding `verification` records with `verdict` (`confirmed` | `likely` | `needs-review` | `likely-false-positive`), evidence score (`0–100`), structured `evidence` array, human-readable `explanation`, and `context` (enclosing function, export status, invocation kind, unreachable indicator, platform guard).
+- Added `stats.verification` verdict summary counts to scan reports.
+- Added helper exports: `verifyFinding`, `summarizeVerification`, `extractFindingContext`, `detectFunctionInvocation`, `detectDeadOrUnreachableCode`, and `detectPlatformGuards`.
+
 ## 1.3.0 (2026-12-27)
 
 - Added reusable composite GitHub Action (`action.yml`) and `.pre-commit-hooks.yaml`.
