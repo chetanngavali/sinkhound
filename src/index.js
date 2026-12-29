@@ -68,3 +68,8 @@ export {
   validateClassificationInvariants,
 } from './classifier.js';
 export { runBenchmark, DEFAULT_BENCHMARK_CASES } from './benchmark.js';
+export {
+  classifyExecutionContext,
+  extractSinkArgument,
+  classifyInputProvenance,
+} from './context.js';

@@ -214,6 +214,16 @@ export const injectionRules = [
     owasp: 'A03:2021',
     languages: ['javascript', 'typescript', 'html'],
     pattern: /\bdocument\.write(?:ln)?\s*\(/g,
+    validate: (match, ctx) => {
+      const line = ctx.codeLineText || ctx.lineText || '';
+      const argMatch = /\bdocument\.write(?:ln)?\s*\(([^)]*)\)/.exec(line);
+      if (!argMatch) return true;
+      const arg = argMatch[1].trim();
+      // Skip pure hardcoded constant HTML literals with no concatenation or interpolation
+      if (arg === '' || arg === "''" || arg === '""') return false;
+      if (/^'[^']*'$/.test(arg) || /^"[^"]*"$/.test(arg) || /^`[^`$]*`$/.test(arg)) return false;
+      return true;
+    },
     taintBoost: true,
     message: 'document.write() can inject unescaped HTML/scripts and introduce XSS.',
     remediation: 'Use safe DOM manipulation APIs like createElement() and textContent.',

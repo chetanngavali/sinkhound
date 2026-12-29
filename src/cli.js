@@ -38,6 +38,7 @@ export function parseArgs(argv) {
     compare: null,
     changedOnly: false,
     ignoreTests: false,
+    allFindings: false,
     maxFindings: undefined,
     failOnNew: false,
     noColor: false,
@@ -116,6 +117,8 @@ export function parseArgs(argv) {
       opts.changedOnly = true;
     } else if (arg === '--ignore-tests') {
       opts.ignoreTests = true;
+    } else if (arg === '--all-findings' || arg === '--include-all') {
+      opts.allFindings = true;
     } else if (arg === '--max-findings') {
       opts.maxFindings = Number(next());
     } else if (arg.startsWith('--max-findings=')) {
@@ -188,6 +191,7 @@ function printHelp() {
         --compare <file>      Diff findings against a previous JSON report
         --changed-only        Scan only modified/untracked files in Git
         --ignore-tests        Ignore findings in test/spec files
+        --all-findings        Include informational/test/build observations in main output
         --max-findings <n>    Exit 1 if total findings exceed <n>
         --fail-on-new         With --compare, exit 1 only on newly introduced findings
         --no-gitignore        Do not respect .gitignore files
@@ -357,6 +361,8 @@ export function runCli(argv = process.argv.slice(2)) {
       compare: opts.compare || undefined,
       changedOnly: opts.changedOnly || undefined,
       ignoreTests: opts.ignoreTests || undefined,
+      includeAll: opts.allFindings || undefined,
+      actionableOnly: !opts.allFindings,
     });
 
     const format = opts.format || 'pretty';

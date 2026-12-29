@@ -487,6 +487,7 @@ export function scan(targetPath = '.', userOptions = {}) {
   const reachability = analyzeReachability(callGraph);
 
   const allFindings = [];
+  const observations = { test: [], build: [], dev: [], generated: [], thirdParty: [] };
   let totalSuppressed = 0;
   let totalExpiredSuppressions = 0;
   const allSuppressedDetails = [];
@@ -549,6 +550,18 @@ export function scan(targetPath = '.', userOptions = {}) {
       const reachInfo = getReachabilityForFinding(f, reachability);
       f.verification = verifyFinding(f, fileCtx, reachInfo, matchedCrossFileLink);
 
+      const execKind = f.verification?.executionContext?.kind || 'production';
+      if (execKind === 'test') observations.test.push(f);
+      else if (execKind === 'build') observations.build.push(f);
+      else if (execKind === 'dev') observations.dev.push(f);
+      else if (execKind === 'generated') observations.generated.push(f);
+      else if (execKind === 'third-party') observations.thirdParty.push(f);
+
+      // Retain test/build/generated observations in audit metadata; filter only when caller opts into actionable-only mode
+      if (!merged.includeAll && merged.actionableOnly && f.verification?.contextClass === 'INFORMATIONAL') {
+        continue;
+      }
+
       allFindings.push(f);
     }
   }
@@ -596,6 +609,13 @@ export function scan(targetPath = '.', userOptions = {}) {
       reachability: summarizeReachability(reachability),
       verification: summarizeVerification(allFindings),
       classification: buildClassificationSummary(allFindings),
+      observations: {
+        test: observations.test.length,
+        build: observations.build.length,
+        dev: observations.dev.length,
+        generated: observations.generated.length,
+        thirdParty: observations.thirdParty.length,
+      },
       suppressedInline: totalSuppressed,
       expiredSuppressions: totalExpiredSuppressions,
       suppressedDetails: allSuppressedDetails,
@@ -608,6 +628,7 @@ export function scan(targetPath = '.', userOptions = {}) {
       grade,
     },
     findings: allFindings,
+    observations,
   };
 
   if (merged.compare) {

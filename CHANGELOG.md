@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0 (2026-12-29)
+
+- Added execution-context and input provenance classifier (`src/context.js`):
+  - Multi-signal execution contexts: `production`, `test`, `build`, `dev`, `generated`, `third-party`.
+  - Input provenance classification: `CONSTANT`, `TRUSTED`, `UNTRUSTED`, `UNKNOWN` (never treats `UNKNOWN` as safe).
+- Improved `INJ-009` (`document.write()`) in `src/rules/injection.js` to skip pure constant HTML literals while continuing to flag dynamic/untrusted HTML.
+- Added additive v2.2.0 classification metadata in `src/verifier.js`: `executionContext`, `provenance`, `contextClass` (`CONFIRMED`, `HIGH_CONFIDENCE`, `NEEDS_REVIEW`, `LIKELY_FALSE_POSITIVE`, `INFORMATIONAL`), and `contextReason`.
+  - Test-context findings without untrusted input are classified `INFORMATIONAL` and retained in `report.observations` / `stats.observations`.
+  - Build-time scripts/generators with untrusted input remain `HIGH_CONFIDENCE` (never silenced as safe).
+- Added `--all-findings` / `--include-all` CLI option and `actionableOnly` / `includeAll` scanner options.
+- Added Tor Browser / context-aware regression tests in `test/context-v22.test.js`.
+- Preserved all 81 built-in rules, backward compatibility, and zero runtime/dev dependencies.
+
 ## 2.1.0 (2026-12-29)
 
 - Added constant-format width estimator (`estimateMaxFormatLength()`) in `src/memory/copy-analysis.js` for `sprintf()`:

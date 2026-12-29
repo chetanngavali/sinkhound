@@ -16,6 +16,11 @@ import {
   analyzeSandboxBoundaries,
 } from './platform.js';
 import { classifyFinding } from './classifier.js';
+import {
+  classifyExecutionContext,
+  extractSinkArgument,
+  classifyInputProvenance,
+} from './context.js';
 
 const FN_DECL_PATTERNS = [
   /^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([a-zA-Z_$][\w$]*)\s*\(/,
@@ -438,6 +443,58 @@ export function verifyFinding(finding, fileContext, reachabilityInfo = null, cro
   // Keep top-level verdict aligned with strict invariant-enforced classification
   result.verdict = result.classification.verdict;
   result.unified.assessment.verdict = result.classification.verdict;
+
+  // v2.2.0: Execution-context & input provenance enrichment (additive, backward-compatible)
+  const execCtx = classifyExecutionContext(finding.file || '', (rawLines || []).join('\n'));
+  const sinkArg = extractSinkArgument(ctx.codeLine);
+  const provenance = classifyInputProvenance(sinkArg, {
+    tainted: Boolean(finding.tainted || taintFlow.hasFlow),
+    sanitized: Boolean(finding.sanitized),
+    sanitizer: finding.sanitizer || null,
+    taintSource: finding.taintSource || taintFlow.source?.expr || null,
+  });
+
+  // Map v2.2.0 context-aware class without breaking legacy `verdict`
+  let contextClass = 'NEEDS_REVIEW';
+  let contextReason = 'Requires manual verification.';
+  if (provenance.kind === 'CONSTANT' && ['INJ-005', 'INJ-006', 'INJ-008', 'INJ-009'].includes(finding.ruleId)) {
+    contextClass = 'LIKELY_FALSE_POSITIVE';
+    contextReason = `Constant literal input passed to ${finding.ruleId}; no dynamic or untrusted input.`;
+  } else if (execCtx.kind === 'test' && provenance.kind !== 'UNTRUSTED') {
+    contextClass = 'INFORMATIONAL';
+    contextReason = `Test-context code (${execCtx.signals.join(', ')}) without untrusted input source.`;
+  } else if (execCtx.kind === 'test' && provenance.kind === 'UNTRUSTED') {
+    contextClass = 'NEEDS_REVIEW';
+    contextReason = `Test-context code (${execCtx.signals.join(', ')}) referencing untrusted input; review trust boundary.`;
+  } else if (execCtx.kind === 'build') {
+    contextClass = provenance.kind === 'UNTRUSTED' ? 'HIGH_CONFIDENCE' : 'NEEDS_REVIEW';
+    contextReason = provenance.kind === 'UNTRUSTED'
+      ? 'Build-time script receives untrusted input; potential build-system code execution risk.'
+      : 'Build-time script/generator; verify configuration source trust.';
+  } else if (result.classification.verdict === 'confirmed' && provenance.kind === 'UNTRUSTED') {
+    contextClass = 'CONFIRMED';
+    contextReason = 'Concrete untrusted source-to-sink evidence in non-test context.';
+  } else if (result.classification.verdict === 'confirmed') {
+    contextClass = 'HIGH_CONFIDENCE';
+    contextReason = 'Concrete hazard evidence present; confirm attacker reachability.';
+  } else if (result.classification.verdict === 'likely') {
+    contextClass = 'HIGH_CONFIDENCE';
+    contextReason = 'Strong hazard evidence with contextual conflicts; review before confirming.';
+  } else if (result.classification.verdict === 'likely-false-positive') {
+    contextClass = 'LIKELY_FALSE_POSITIVE';
+    contextReason = result.classification.rationale[0] || 'Evidence indicates likely false positive.';
+  } else {
+    contextClass = 'NEEDS_REVIEW';
+    contextReason = provenance.detail;
+  }
+
+  result.executionContext = execCtx;
+  result.provenance = provenance;
+  result.contextClass = contextClass;
+  result.contextReason = contextReason;
+  result.unified.executionContext = execCtx;
+  result.unified.provenance = provenance;
+  result.unified.contextClass = contextClass;
 
   return result;
 }
