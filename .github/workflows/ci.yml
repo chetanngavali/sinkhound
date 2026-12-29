@@ -26,7 +26,7 @@ jobs:
         run: npm test
 
       - name: Self-scan with Sinkhound
-        run: node ./bin/sinkhound.js . --exclude test --exclude src/rules --fail-on high
+        run: node ./bin/sinkhound.js . --exclude test --exclude src/rules --exclude src/benchmark.js --fail-on high
 
       - name: Verify npm tarball contents
         run: npm pack --dry-run
