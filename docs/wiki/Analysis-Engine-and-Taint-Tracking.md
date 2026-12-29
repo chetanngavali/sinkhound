@@ -1,19 +1,18 @@
-# Analysis Engine & Taint Tracking
+# Analysis Engine, Verification & Taint Tracking
 
-Sinkhound is intentionally **zero-runtime-dependency**. Instead of bundling heavyweight external parsers, it combines specialized native Node.js modules for fast, deterministic static analysis.
+Sinkhound v2.0 is intentionally **zero-runtime-dependency**. Instead of bundling heavyweight external parsers, it combines specialized native Node.js modules for fast, deterministic, evidence-based static analysis.
 
 ## Pipeline Overview
 
 1. **File Discovery (`src/walker.js`)** — Recursive traversal with `.gitignore` handling, language detection, binary-file detection, and max file-size limits.
-2. **Syntax Tokenization (`src/syntax.js`)** — Lightweight JS/TS lexer classifying spans as `code`, `string`, `template`, or `comment`. Expressions inside `${...}` template literals stay classified as `code`. Code-execution rules (`INJ-003`–`INJ-006`) skip matches strictly inside string literals to cut false positives.
-3. **Single-File Context (`src/analyzer.js`)** — Line-preserving comment stripping, inline suppression parsing with `--reason` / `--expires`, sanitizer detection, and **multi-hop taint propagation (up to 5 hops)** with provenance chains (`taintChain`).
-4. **Cross-File Taint Graph (`src/taint.js`)** — Supports both **ES modules** (`import` / `export`) and **CommonJS** (`require()` / `module.exports` / `exports.*`):
-   - Identifies exported sink functions whose parameters flow into dangerous sinks unsanitized.
-   - Identifies exported source functions returning tainted input.
-   - Propagates wrapper sinks across files (e.g., `routes.js` → `service.js` → `db.js`).
-   - Tags sink findings with `crossFile: true`, `taintSource`, and `taintChain`.
-5. **Secret Detection (`src/entropy.js`)** — Shannon entropy checks, placeholder filtering, comment scanning for secrets, and automatic secret masking in reports by default.
-6. **Rule Evaluation & Scoring (`src/scanner.js`)** — Deduplicates matches, applies `validate()` hooks, assigns dynamic confidence (boosted on taint, downgraded on recognized sanitizers), computes SHA-256 fingerprints, and calculates the `0–100` score and letter grade (`A+` to `F`).
+2. **Syntax Tokenization (`src/syntax.js`)** — Lightweight JS/TS lexer classifying spans as `code`, `string`, `template`, or `comment`. Expressions inside `${...}` template literals stay classified as `code`. Code-execution rules (`INJ-003`–`INJ-006`) skip matches strictly inside string literals.
+3. **Single-File Context (`src/analyzer.js`)** — Line-preserving comment stripping, inline suppression parsing with `--reason` / `--expires`, sanitizer detection, and multi-hop taint propagation.
+4. **Call Graph & Reachability (`src/callgraph.js`, `src/reachability.js`)** — Project-wide function indexing across JS/TS, Python, Go, C/C++, Java, PHP, and Rust; ESM/CJS import & re-export resolution; recursion-safe BFS reachability returning `REACHABLE`, `UNREACHABLE`, or `UNKNOWN` (preserving dynamic-dispatch, reflection, callback, and function-pointer uncertainty).
+5. **Modular Taint Verification (`src/taint.js`, `src/taint/*`)** — Dedicated `sources.js`, `sinks.js`, `sanitizers.js`, `propagation.js`, `flow.js`, and `verification.js` modules. Distinguishes `effective`, `wrong-context`, and `unverified-name-only` sanitizers (never trusting sanitizer names blindly) and recognizes parameterized SQL queries.
+6. **Memory-Safety Analysis (`src/memory/*`)** — Buffer capacity extraction, integer overflow/narrowing checks, `malloc(strlen(s))` under-allocation, copy/format bounds checks, and off-by-one/UAF/double-free indicators.
+7. **Platform & Sandbox Boundaries (`src/platform.js`)** — Preprocessor stack parsing (`#ifdef`/`#ifndef`/`#if`/`#elif`/`#else`/`#endif`), Windows/Linux/macOS/Android/WASM exposure checks, and `CONTAINED_IN_SANDBOX` containment safeguards.
+8. **Unified Classification (`src/classifier.js`, `src/verifier.js`)** — Produces 7-section verification records (`RULE` → `TAINT` → `CALL GRAPH` → `MEMORY` → `PLATFORM` → `SANDBOX` → `ASSESSMENT`). Enforces strict separation between confidence and severity, requires concrete taint or memory proof for `confirmed`, preserves conflicts/missing evidence, and never silently suppresses uncertain findings.
+9. **Secret Detection (`src/entropy.js`)** — Shannon entropy checks, placeholder filtering, comment scanning for secrets, and automatic secret masking in reports by default.
 
 ## Recognized Sanitizers
 

@@ -2,7 +2,7 @@
 
 Welcome to the **Sinkhound** documentation wiki — a zero-runtime-dependency, multi-language Static Application Security Testing (SAST) and secret scanner built on native Node.js (`>=18`).
 
-**Current Release:** `v1.3.0` · **Built-in Rules:** `81` · **Report Formats:** `6` · **Runtime Dependencies:** `0`
+**Current Release:** `v2.0.1` · **Built-in Rules:** `81` · **Tests:** `113/113` · **Report Formats:** `6` · **Runtime Dependencies:** `0`
 
 ## Quick Start
 

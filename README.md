@@ -28,8 +28,8 @@ Sinkhound is an open-source, multi-language Static Application Security Testing 
 </p>
 
 <p align="center">
-  <strong>78 Built-in Security Rules</strong> ·
-  <strong>15+ Supported Languages and File Types</strong> ·
+  <strong>81 Built-in Security Rules</strong> ·
+  <strong>Evidence-Based Verification Engine (v2.0)</strong> ·
   <strong>6 Report Formats</strong> ·
   <strong>Zero Runtime Dependencies</strong>
 </p>
@@ -55,7 +55,8 @@ The scanner produces actionable findings mapped to **Common Weakness Enumeration
 ### Key Capabilities
 
 - **Zero Runtime Dependencies:** Built using native Node.js modules, reducing third-party runtime dependency exposure.
-- **78 Built-in Security Rules:** Covers secrets, injection, web security, cryptography, filesystem security, deserialization, infrastructure, supply chain, and memory safety.
+- **81 Built-in Security Rules:** Covers secrets, injection, web security, cryptography, filesystem security, deserialization, infrastructure, supply chain, CI/CD, and memory safety.
+- **Evidence-Based Verification Engine (v2.0):** Combines static detection, call-graph reachability (`REACHABLE` / `UNREACHABLE` / `UNKNOWN`), modular cross-file taint verification, C/C++ memory-safety checks, platform/sandbox boundary awareness, and unified classification (`confirmed`, `likely`, `needs-review`, `likely-false-positive`) with explicit conflict and missing-evidence tracking.
 - **Multi-Language Analysis:** Scans JavaScript, TypeScript, Python, PHP, Go, Java, Ruby, C/C++, Rust, Shell, HTML, YAML, Dockerfile, Terraform, and `.env` files.
 - **Syntax-Aware Filtering (JS/TS):** Uses a lightweight zero-dependency tokenizer to avoid false positives when dangerous call patterns appear inside string literals or template text.
 - **Multi-Hop & Cross-File Taint Tracking:** Tracks untrusted input up to 5 hops within files with provenance chains, links tainted JS/TS callers to exported sink functions across relative imports, and recognizes common sanitizers to adjust confidence scoring.
