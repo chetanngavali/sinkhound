@@ -76,3 +76,47 @@ test('INJ-008 ignores empty strings and static HTML/SVG literals, still flags dy
   const vulnRes = scanSource(vuln, { filePath: 'xss.js', language: 'javascript' });
   assert.equal(vulnRes.findings.some((f) => f.ruleId === 'INJ-008'), true);
 });
+
+test('PHP taint does not bleed across separate class methods (PHP-002)', () => {
+  const sample = [
+    '<?php',
+    'class BlogController {',
+    '  public function upload() {',
+    '    $res = $_FILES["file"];',
+    '    $fullPath = $res["tmp_name"];',
+    '    return $fullPath;',
+    '  }',
+    '  private function renderFragment($relPath) {',
+    '    $fullPath = __DIR__ . "/" . $relPath;',
+    '    require $fullPath;',
+    '  }',
+    '}',
+    '?>',
+  ].join('\n');
+  const res = scanSource(sample, { filePath: 'BlogController.php', language: 'php' });
+  assert.equal(res.findings.some((f) => f.ruleId === 'PHP-002'), false);
+});
+
+test('INJ-002 skips parameterized PHP implode() builders with bound $params', () => {
+  const sample = [
+    '<?php',
+    '$updates = ["status = :status", "updated_at = NOW()"];',
+    '$sql = "UPDATE career_applications SET " . implode(", ", $updates) . " WHERE id = :id";',
+    'Database::query($sql, $params);',
+    '?>',
+  ].join('\n');
+  const res = scanSource(sample, { filePath: 'Model.php', language: 'php' });
+  assert.equal(res.findings.some((f) => f.ruleId === 'INJ-002'), false);
+});
+
+test('INJ-008 skips restoring a previously saved innerHTML value', () => {
+  const sample = [
+    'var origIcon = iconEl ? iconEl.innerHTML : "";',
+    'iconEl.innerHTML = "<polyline></polyline>";',
+    'setTimeout(function () {',
+    '  if (iconEl) iconEl.innerHTML = origIcon;',
+    '}, 2000);',
+  ].join('\n');
+  const res = scanSource(sample, { filePath: 'main.js', language: 'javascript' });
+  assert.equal(res.findings.some((f) => f.ruleId === 'INJ-008'), false);
+});

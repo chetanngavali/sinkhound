@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.3 (2026-12-29)
+
+- Added per-method scope tracking for PHP taint analysis (`src/analyzer.js`, `src/scanner.js`, `PHP-002`) so tainted local variables in one method no longer bleed into unrelated methods in the same class.
+- Updated `INJ-002` (`src/rules/injection.js`) to skip parameterized PHP `implode()` clause builders executed with bound `$params` / `$bindData` / `:placeholder` queries.
+- Updated `INJ-008` (`src/rules/injection.js`) to skip restoring a previously captured `.innerHTML` snapshot variable (e.g. `origIcon`).
+- Added 3 regression tests in `test/false-positives.test.js` (120/120 tests passing).
+
 ## 2.0.2 (2026-12-29)
 
 - Eliminated 4 high-impact real-world false-positive bugs reported from PHP/JS triage:

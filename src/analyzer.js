@@ -393,20 +393,41 @@ export function hasDirectTaintSource(line, language) {
 }
 
 /**
+ * Assign a monotonically increasing scope ID for each PHP function/method body
+ * so tainted local variables do not bleed across unrelated methods in a class.
+ * @param {string[]} codeLines
+ * @returns {number[]} 0-indexed array of scopeIds aligned with codeLines
+ */
+function computePhpScopeIds(codeLines) {
+  const scopeIds = new Array(codeLines.length);
+  const fnRe = /^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+[a-zA-Z_]\w*\s*\(/;
+  let currentScope = 0;
+  for (let i = 0; i < codeLines.length; i += 1) {
+    if (fnRe.test(codeLines[i] ?? '')) {
+      currentScope += 1;
+    }
+    scopeIds[i] = currentScope;
+  }
+  return scopeIds;
+}
+
+/**
  * Track untrusted variables assigned from HTTP/CLI inputs within a file.
  * Supports multi-hop propagation (default up to 5 hops), provenance chains,
- * and language-aware sanitizer recognition.
+ * language-aware sanitizer recognition, and per-method scoping for PHP.
  * @param {string[]} codeLines
  * @param {string} language
  * @param {object} [options]
  * @param {number} [options.maxHops=5]
- * @returns {Map<string, { line: number, source: string, sanitized: boolean, sanitizer: string | null, chain: string[] }>}
+ * @returns {Map<string, { line: number, source: string, sanitized: boolean, sanitizer: string | null, chain: string[], scopeId?: number }>}
  */
 export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {}) {
   const sources = TAINT_SOURCES_BY_LANG[language];
   const tainted = new Map();
   if (!sources) return tainted;
 
+  const isPhp = language === 'php';
+  const scopeIds = isPhp ? computePhpScopeIds(codeLines) : null;
   const assignments = [];
 
   for (let i = 0; i < codeLines.length; i += 1) {
@@ -426,10 +447,14 @@ export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {})
         .filter((name) => /^[$a-zA-Z_][\w$]*$/.test(name) && name.length >= 2);
 
       if (names.length > 0) {
-        assignments.push({ line: i + 1, names, rhs });
+        assignments.push({ line: i + 1, names, rhs, scopeId: scopeIds ? scopeIds[i] : 0 });
       }
       break;
     }
+  }
+
+  function keyFor(name, scopeId) {
+    return isPhp ? `${scopeId}:${name}` : name;
   }
 
   // Pass 1: direct taint sources
@@ -439,13 +464,16 @@ export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {})
       if (m) {
         const sanitizer = detectSanitizer(a.rhs, language);
         for (const name of a.names) {
-          if (!tainted.has(name)) {
-            tainted.set(name, {
+          const k = keyFor(name, a.scopeId);
+          if (!tainted.has(k)) {
+            tainted.set(k, {
+              name,
               line: a.line,
               source: m[0],
               sanitized: Boolean(sanitizer),
               sanitizer,
               chain: [m[0], name],
+              scopeId: a.scopeId,
             });
           }
         }
@@ -458,19 +486,22 @@ export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {})
   for (let hop = 0; hop < maxHops; hop += 1) {
     let added = false;
     for (const a of assignments) {
-      const srcVar = findTaintedReference(a.rhs, tainted);
+      const srcVar = findTaintedReference(a.rhs, tainted, isPhp ? a.scopeId : null);
       if (srcVar && a.line >= srcVar.line) {
         const rhsSanitizer = detectSanitizer(a.rhs, language);
         const sanitized = Boolean(srcVar.sanitized || rhsSanitizer);
         const sanitizer = rhsSanitizer || srcVar.sanitizer || null;
         for (const name of a.names) {
-          if (!tainted.has(name)) {
-            tainted.set(name, {
+          const k = keyFor(name, a.scopeId);
+          if (!tainted.has(k)) {
+            tainted.set(k, {
+              name,
               line: a.line,
               source: `${srcVar.name} (${srcVar.source})`,
               sanitized,
               sanitizer,
               chain: [...(srcVar.chain || [srcVar.source, srcVar.name]), name],
+              scopeId: a.scopeId,
             });
             added = true;
           }
@@ -486,12 +517,17 @@ export function trackTaintedVariables(codeLines, language, { maxHops = 5 } = {})
 /**
  * Find the first tainted variable referenced in a line of code.
  * @param {string} line
- * @param {Map<string, { line: number, source: string, sanitized?: boolean, sanitizer?: string | null, chain?: string[] }>} taintedVars
+ * @param {Map<string, { name?: string, line: number, source: string, sanitized?: boolean, sanitizer?: string | null, chain?: string[], scopeId?: number }>} taintedVars
+ * @param {number | null} [scopeId=null] Optional PHP scope filter
  * @returns {{ name: string, line: number, source: string, sanitized: boolean, sanitizer: string | null, chain: string[] } | null}
  */
-export function findTaintedReference(line, taintedVars) {
+export function findTaintedReference(line, taintedVars, scopeId = null) {
   if (!taintedVars || taintedVars.size === 0) return null;
-  for (const [name, info] of taintedVars.entries()) {
+  for (const [key, info] of taintedVars.entries()) {
+    if (scopeId !== null && info.scopeId !== undefined && info.scopeId !== scopeId) {
+      continue;
+    }
+    const name = info.name || key;
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const prefix = name.startsWith('$') ? '' : '\\b';
     const re = new RegExp(`${prefix}${escaped}\\b`);
@@ -518,6 +554,7 @@ export function analyzeFileContext(content, language) {
   const rawLines = content.split(/\r?\n/);
   const codeLines = stripCommentsPreservingLines(content, language);
   const inlineIgnores = parseInlineIgnores(rawLines);
+  const scopeIds = language === 'php' ? computePhpScopeIds(codeLines) : null;
   const taintedVars = trackTaintedVariables(codeLines, language);
   const tokens = supportsSyntaxAnalysis(language) ? tokenizeCode(content, language) : [];
 
@@ -525,6 +562,7 @@ export function analyzeFileContext(content, language) {
     rawLines,
     codeLines,
     inlineIgnores,
+    scopeIds,
     taintedVars,
     tokens,
   };

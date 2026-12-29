@@ -102,7 +102,11 @@ export const languageRules = [
         return false;
       }
       if (/\$_(?:GET|POST|REQUEST|COOKIE)\b/.test(line)) return true;
-      for (const name of ctx.taintedVars.keys()) {
+      for (const [key, info] of ctx.taintedVars.entries()) {
+        if (ctx.scopeId !== null && ctx.scopeId !== undefined && info.scopeId !== undefined && info.scopeId !== ctx.scopeId) {
+          continue;
+        }
+        const name = info.name || key;
         if (name.startsWith('$') && line.includes(name)) return true;
       }
       return false;

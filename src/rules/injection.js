@@ -39,6 +39,17 @@ export const injectionRules = [
       if (/<form\b|\bfetch\s*\(/i.test(line)) {
         return false;
       }
+      // Skip parameterized PHP clause builders using implode() with bound $params/$bindData
+      if (ctx.language === 'php' && /\bimplode\s*\(/.test(line)) {
+        const nextLines = Array.isArray(ctx.codeLines)
+          ? ctx.codeLines.slice(Math.max(0, ctx.line - 1), Math.min(ctx.codeLines.length, ctx.line + 3)).join('\n')
+          : line;
+        if (/Database::(?:query|fetch|fetchAll)\s*\([^;]*\$(?:params|bindData|bind)\b|\$stmt->execute\s*\(/.test(nextLines) ||
+            /WHERE\s+.*:\w+/i.test(nextLines) ||
+            /,\s*\$(?:params|bindData|bind)\b/.test(nextLines)) {
+          return false;
+        }
+      }
       // Require actual SQL clause syntax instead of bare English words like "update"/"delete"
       return /\b(?:SELECT\s+.+?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+[\w`"']+\s+SET\b|DELETE\s+FROM\b)/i.test(line);
     },
@@ -177,6 +188,12 @@ export const injectionRules = [
       if (rhs === "''" || rhs === '""') return false;
       if (/^'[^']*'$/.test(rhs) || /^"[^"]*"$/.test(rhs)) return false;
       if (/^`[^`$]*`$/.test(rhs)) return false;
+      // Skip restoring a previously captured element's own innerHTML (e.g. var origIcon = iconEl.innerHTML; ... iconEl.innerHTML = origIcon;)
+      if (/^[a-zA-Z_$][\w$]*$/.test(rhs) && Array.isArray(ctx.codeLines)) {
+        const lookback = ctx.codeLines.slice(Math.max(0, ctx.line - 30), Math.max(0, ctx.line - 1)).join('\n');
+        const savedRe = new RegExp(`\\b(?:const|let|var)\\s+${rhs}\\s*=[^;\\n]*\\.innerHTML\\b`);
+        if (savedRe.test(lookback)) return false;
+      }
       return true;
     },
     taintBoost: true,

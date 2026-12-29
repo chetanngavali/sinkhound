@@ -211,6 +211,8 @@ export function scanSource(content, options = {}) {
           column: start.column,
           lineText,
           codeLineText: ctx.codeLines[start.line - 1] ?? '',
+          codeLines: ctx.codeLines,
+          scopeId: ctx.scopeIds ? ctx.scopeIds[start.line - 1] : null,
           taintedVars: ctx.taintedVars,
           inStringLiteral,
           inTestFile,
@@ -254,7 +256,11 @@ export function scanSource(content, options = {}) {
             confidence = 'high';
           }
         } else {
-          const taintRef = findTaintedReference(codeLine, ctx.taintedVars);
+          const taintRef = findTaintedReference(
+            codeLine,
+            ctx.taintedVars,
+            ctx.scopeIds ? ctx.scopeIds[start.line - 1] : null,
+          );
           if (taintRef && taintRef.line <= start.line) {
             if (inlineSanitizer || taintRef.sanitized) {
               sanitized = true;
