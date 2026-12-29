@@ -69,6 +69,14 @@ export const languageRules = [
     owasp: 'A03:2021',
     languages: ['php'],
     pattern: /\b(?:shell_exec|passthru|system|proc_open|popen)\s*\([^;\n]*\$/g,
+    validate: (match, ctx) => {
+      const line = ctx.codeLineText || ctx.lineText || '';
+      // Safe PHP 7.4+/8.x array-arg proc_open with bypass_shell => true disables shell invocation
+      if (/\bproc_open\s*\(/.test(line) && /['"]bypass_shell['"]\s*=>\s*true/i.test(line)) {
+        return false;
+      }
+      return true;
+    },
     taintBoost: true,
     message: 'Variable passed to PHP OS command execution function.',
     remediation: 'Avoid shell execution or strictly allowlist arguments and wrap with escapeshellarg().',
@@ -86,9 +94,13 @@ export const languageRules = [
     cwe: 'CWE-98',
     owasp: 'A03:2021',
     languages: ['php'],
-    pattern: /\b(?:include|include_once|require|require_once)\s*\(?[^;\n]*\$[a-zA-Z_]\w*/g,
+    pattern: /(?<![:a-zA-Z0-9_'"])\b(?:include|include_once|require|require_once)\b\s*(?:\(\s*|\s+)[^;\n]*\$[a-zA-Z_]\w*/g,
     validate: (match, ctx) => {
       const line = ctx.codeLineText || ctx.lineText || '';
+      // Must be an actual statement/call, not inside a string literal like 'Title is required...'
+      if (!/^\s*(?:@?(?:include|include_once|require|require_once)\b|return\s+@?(?:include|include_once|require|require_once)\b|[a-zA-Z_$][\w$]*\s*=\s*@?(?:include|include_once|require|require_once)\b)/.test(line)) {
+        return false;
+      }
       if (/\$_(?:GET|POST|REQUEST|COOKIE)\b/.test(line)) return true;
       for (const name of ctx.taintedVars.keys()) {
         if (name.startsWith('$') && line.includes(name)) return true;

@@ -29,7 +29,19 @@ export const injectionRules = [
     cwe: 'CWE-89',
     owasp: 'A03:2021',
     languages: ['javascript', 'typescript', 'java', 'csharp', 'php', 'go', 'ruby'],
-    pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\b[^'"\r\n;]{0,120}['"]\s*(?:\+|\.)\s*(?!['"\s])[a-zA-Z_$][\w$.[\]()]*\b/gi,
+    pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\b[^"\r\n;]{0,120}"\s*(?:\+|\.)\s*(?!['"\s])[a-zA-Z_$][\w$.[\]()]*\b|(?:SELECT|INSERT|UPDATE|DELETE)\b[^'\r\n;]{0,120}'\s*(?:\+|\.)\s*(?!['"\s])[a-zA-Z_$][\w$.[\]()]*\b/gi,
+    validate: (match, ctx) => {
+      const line = ctx.codeLineText || ctx.lineText || '';
+      // Skip non-SQL sinks: loggers, DOM URLs, textContent, HTML form actions, backup file writes
+      if (/\b(?:error_log|console\.(?:log|error|warn|info)|logError|logger\.\w+|fwrite|textContent|innerText|form\.action)\b/i.test(line)) {
+        return false;
+      }
+      if (/<form\b|\bfetch\s*\(/i.test(line)) {
+        return false;
+      }
+      // Require actual SQL clause syntax instead of bare English words like "update"/"delete"
+      return /\b(?:SELECT\s+.+?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+[\w`"']+\s+SET\b|DELETE\s+FROM\b)/i.test(line);
+    },
     taintBoost: true,
     message: 'SQL statement appears to be assembled with dynamic string concatenation.',
     remediation: 'Use parameterized queries / prepared statements (e.g., `?` or `$1` placeholders) to separate SQL structure from data.',
@@ -156,6 +168,17 @@ export const injectionRules = [
     owasp: 'A03:2021',
     languages: ['javascript', 'typescript', 'html'],
     pattern: /\.\s*(?:innerHTML|outerHTML)\s*=\s*(?!['"][^'"<]*['"])/g,
+    validate: (match, ctx) => {
+      const line = ctx.codeLineText || ctx.lineText || '';
+      const eqIdx = line.indexOf('=');
+      if (eqIdx === -1) return true;
+      const rhs = line.slice(eqIdx + 1).trim().replace(/;+\s*$/, '');
+      // Skip empty strings and pure hardcoded static HTML/SVG string literals
+      if (rhs === "''" || rhs === '""') return false;
+      if (/^'[^']*'$/.test(rhs) || /^"[^"]*"$/.test(rhs)) return false;
+      if (/^`[^`$]*`$/.test(rhs)) return false;
+      return true;
+    },
     taintBoost: true,
     message: 'Direct assignment to innerHTML/outerHTML can lead to Cross-Site Scripting (XSS).',
     remediation: 'Use textContent for plain text, create DOM nodes safely, or sanitize HTML with DOMPurify before inserting.',

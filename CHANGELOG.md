@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.2 (2026-12-29)
+
+- Eliminated 4 high-impact real-world false-positive bugs reported from PHP/JS triage:
+  - **`PHP-002`**: Added closing word boundary and statement-position check so strings like `"Title is required..."` and array keys like `':requirements'` are no longer flagged as file inclusion.
+  - **`PHP-001`**: Skips safe array-arg `proc_open(..., ['bypass_shell' => true])` calls where shell execution is explicitly disabled.
+  - **`INJ-002`**: Requires actual SQL clause syntax (`SELECT ... FROM`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`) and skips `error_log()`, `fwrite()`, `fetch()`, `form.action`, `textContent`, and `<form>` URL concatenations.
+  - **`INJ-008`**: Skips empty strings and pure hardcoded static HTML/SVG string literals assigned to `innerHTML` / `outerHTML`.
+- Added regression tests in `test/false-positives.test.js` covering all 4 fixes (117/117 tests passing).
+
 ## 2.0.1 (2026-12-29)
 
 - Fixed truncated stdout output on Linux/macOS pipes for large JSON/SARIF reports by setting `process.exitCode` instead of calling `process.exit()` in `bin/sinkhound.js`.

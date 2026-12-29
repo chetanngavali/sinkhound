@@ -1,6 +1,6 @@
 {
   "name": "sinkhound",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Zero-dependency source code vulnerability scanner with taint hints, entropy-verified secret detection, CWE/OWASP mappings, SARIF, and interactive HTML reports.",
   "type": "module",
   "main": "./src/index.js",
